@@ -77,14 +77,20 @@ namespace PlaywrightTestRunner.Browser
         });
 
         [Test]
-        public Task ObjectDetection() => Demo("object-detection", "Find objects", async page =>
+        public Task ObjectDetection() => Demo("object-detection", "Find objects", CheckObjects);
+
+        static async Task CheckObjects(IPage page)
         {
             var labels = await page.Locator(".box").AllInnerTextsAsync();
             Assert.That(labels.Count(x => x.StartsWith("cat")), Is.EqualTo(2), string.Join(", ", labels));
-        });
+            // a precision that is too small for the model still finds them, with 75 %
+            Assert.That(labels.Where(x => x.StartsWith("cat")), Has.All.Match(@"^cat (8[5-9]|9\d|100)\s?%"));
+        }
 
         [Test]
-        public Task Segmentation() => Demo("segmentation", "Find clothes", async page =>
+        public Task Segmentation() => Demo("segmentation", "Find clothes", CheckClothes);
+
+        static async Task CheckClothes(IPage page)
         {
             Assert.That(await page.Locator(".legend label").AllInnerTextsAsync(), Has.Some.Contain("Pants"));
             var colored = await page.Locator(".stage canvas").EvaluateAsync<double>("""
@@ -96,7 +102,7 @@ namespace PlaywrightTestRunner.Browser
                 }
                 """);
             Assert.That(colored, Is.InRange(0.05, 0.8), "the part of the photo that is colored");
-        });
+        }
 
         // the average of one channel (0 red, 3 alpha) of an image in a rectangle, all from 0 to 1
         static async Task<double> Average(ILocator image, int channel, double left, double top, double width, double height) => await image.EvaluateAsync<double>("""
@@ -112,16 +118,20 @@ namespace PlaywrightTestRunner.Browser
             """, new[] { channel, left, top, width, height });
 
         [Test]
-        public Task BackgroundRemoval() => Demo("background-removal", "Remove the background", async page =>
+        public Task BackgroundRemoval() => Demo("background-removal", "Remove the background", CheckCutout);
+
+        static async Task CheckCutout(IPage page)
         {
             var image = page.Locator(".stage img");
             Assert.That(await image.GetAttributeAsync("src"), Does.StartWith("blob:"));
             Assert.That(await Average(image, 3, 0.4, 0.4, 0.2, 0.2), Is.GreaterThan(0.95), "the face is visible");
             Assert.That(await Average(image, 3, 0, 0, 0.1, 0.1), Is.LessThan(0.05), "the corner is transparent");
-        });
+        }
 
         [Test]
-        public Task Depth() => Demo("depth", "Estimate the depth", async page =>
+        public Task Depth() => Demo("depth", "Estimate the depth", CheckDepth);
+
+        static async Task CheckDepth(IPage page)
         {
             var image = page.Locator(".stage .over");
             Assert.That(await image.GetAttributeAsync("src"), Does.StartWith("blob:"));
@@ -131,7 +141,73 @@ namespace PlaywrightTestRunner.Browser
             var trees = await Average(image, 0, 0.75, 0, 0.2, 0.1);
             Assert.That(street, Is.GreaterThan(person + 0.1), $"street {street}, person {person}");
             Assert.That(person, Is.GreaterThan(trees + 0.1), $"person {person}, trees {trees}");
+        }
+
+        // The tests above use the device a page starts with. This one switches to the other, and the answer has to be right again
+        [TestCase("object-detection", "Find objects")]
+        [TestCase("segmentation", "Find clothes")]
+        [TestCase("depth", "Estimate the depth")]
+        public Task SwitchDevice(string path, string button) => Demo(path, button, async page =>
+        {
+            Func<IPage, Task> check = path switch { "object-detection" => CheckObjects, "segmentation" => CheckClothes, _ => CheckDepth };
+            await check(page);
+            var device = page.Locator("#device");
+            if (await device.CountAsync() == 0)
+            {
+                // no graphics card, no choice
+                await Assertions.Expect(page.Locator(".facts")).ToContainTextAsync("CPU (WebAssembly)");
+                return;
+            }
+            var first = await device.InputValueAsync();
+            var other = first == "webgpu" ? "wasm" : "webgpu";
+            var status = page.Locator(".status");
+            TestContext.Progress.WriteLine($"{path} on {first}: {await status.InnerTextAsync()}");
+            await device.SelectOptionAsync(other);
+            await Assertions.Expect(status).ToHaveAttributeAsync("data-state", "idle");
+            await page.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).ClickAsync();
+            await page.Locator(".status[data-state=done], .status[data-state=failed]").WaitForAsync(new() { Timeout = ModelTimeout });
+            Assert.That(await status.GetAttributeAsync("data-state"), Is.EqualTo("done"), await status.InnerTextAsync());
+            TestContext.Progress.WriteLine($"{path} on {other}: {await status.InnerTextAsync()}");
+            Assert.That(await device.InputValueAsync(), Is.EqualTo(other));
+            await check(page);
         });
+
+        // An ad blocker stops a download: the page names the address, and works after the visitor allowed it
+        [TestCase("https://huggingface.co/**", "could not reach huggingface.co.", false)]
+        [TestCase("**/cats.jpg", "could not reach *.hf.co", false)]
+        [TestCase("https://cdn.jsdelivr.net/**", "could not reach cdn.jsdelivr.net", true)]
+        public async Task BlockedDownload(string blocked, string message, bool reload)
+        {
+            var page = await DemoSite.Context.NewPageAsync();
+            try
+            {
+                await page.RouteAsync(blocked, route => route.AbortAsync("blockedbyclient"));
+                await page.GotoAsync(DemoSite.BaseUrl + "object-detection", new() { WaitUntil = WaitUntilState.DOMContentLoaded });
+                var button = page.GetByRole(AriaRole.Button, new() { Name = "Find objects", Exact = true });
+                await button.WaitForAsync(new() { Timeout = 60_000 });
+                // as on a first visit: Transformers.js keeps the files of ONNX Runtime
+                await page.EvaluateAsync("""
+                    async () => {
+                        for (const name of await caches.keys()) {
+                            const cache = await caches.open(name);
+                            for (const request of await cache.keys()) if (request.url.includes("cdn.jsdelivr.net")) await cache.delete(request);
+                        }
+                    }
+                    """);
+                await button.ClickAsync();
+                await Assertions.Expect(page.Locator(".status")).ToContainTextAsync(message, new() { Timeout = ModelTimeout });
+                if (Settings.Screenshots != null) await page.ScreenshotAsync(new() { Path = Path.Combine(Settings.Screenshots, "blocked.png") });
+                await page.UnrouteAllAsync();
+                if (reload) await page.ReloadAsync(new() { WaitUntil = WaitUntilState.DOMContentLoaded });
+                await button.ClickAsync(new() { Timeout = 60_000 });
+                await page.Locator(".status[data-state=done]").WaitForAsync(new() { Timeout = ModelTimeout });
+                await CheckObjects(page);
+            }
+            finally
+            {
+                await page.CloseAsync();
+            }
+        }
 
         [Test]
         public Task Tokenizer() => Demo("tokenizer", "Split", async page =>
@@ -172,6 +248,47 @@ namespace PlaywrightTestRunner.Browser
                 Assert.That(await row.GetAttributeAsync("class"), Does.Contain("test-success"), await row.InnerTextAsync());
                 await page.GetByRole(AriaRole.Link, new() { Name = "Sentiment" }).ClickAsync();
                 await RunSentiment();
+            }
+            finally
+            {
+                await page.CloseAsync();
+            }
+        }
+
+        // Visitors stay on one page and move with the menu, so what one demo leaves behind must not break the next
+        [Test]
+        public async Task AllDemosInOneVisit()
+        {
+            (string Title, string Button)[] demos =
+            [
+                ("Chat", "Why is the sky blue?"), ("Object detection", "Find objects"), ("Semantic search", "Search"), ("Sentiment", "Classify"),
+                ("Zero-shot labels", "Classify"), ("Translation", "Translate"), ("Speech to text", "Transcribe"), ("Text to speech", "Speak"),
+                ("Clothes segmentation", "Find clothes"), ("Background removal", "Remove the background"), ("Depth estimation", "Estimate the depth"),
+                ("Tokenizer", "Split"), ("Model and tensors", "Run the model"), ("Object detection", "Find objects"), ("Chat", "Give me three names for a cat"),
+            ];
+            var page = await DemoSite.Context.NewPageAsync();
+            var problems = new List<string>();
+            var requests = new List<string>();
+            page.RequestFailed += (_, request) => { lock (requests) requests.Add($"{request.Failure} {request.Url}"); };
+            try
+            {
+                await page.GotoAsync(DemoSite.BaseUrl, new() { WaitUntil = WaitUntilState.DOMContentLoaded });
+                foreach (var (title, button) in demos)
+                {
+                    lock (requests) requests.Clear();
+                    await page.Locator(".sidebar").GetByRole(AriaRole.Link, new() { Name = title, Exact = true }).ClickAsync(new() { Timeout = 60_000 });
+                    // a page that needs ONNX Runtime the other way loads again
+                    await page.WaitForTimeoutAsync(1500);
+                    await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync(title, new() { Timeout = 60_000 });
+                    await page.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).ClickAsync();
+                    var finished = page.Locator(".status[data-state=done], .status[data-state=failed]");
+                    await finished.WaitForAsync(new() { Timeout = ModelTimeout });
+                    var text = $"{title}: {await finished.InnerTextAsync()}";
+                    TestContext.Progress.WriteLine(text);
+                    if (await finished.GetAttributeAsync("data-state") == "done") continue;
+                    lock (requests) problems.Add($"{text}\n{string.Join("\n", requests)}");
+                }
+                Assert.That(problems, Is.Empty, string.Join("\n\n", problems));
             }
             finally
             {

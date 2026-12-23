@@ -49,11 +49,12 @@
     ImageSegmentationOutput[] segments = [];
     readonly HashSet<ImageSegmentationOutput> hidden = [];
 
-    protected override Task<ImageSegmentationPipeline> Load(Transformers transformers)
-    {
-        Run.RunsOn = Device.Wasm;
-        return transformers.ImageSegmentationPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
-    }
+    protected override string GpuDtype => Dtype.Fp32;
+
+    // The CPU needed 3.3 seconds and an integrated GPU 5.2 (Intel Iris Plus Graphics 640). A graphics card can be the better choice.
+    protected override bool StartOnGpu => false;
+
+    protected override Task<ImageSegmentationPipeline> Load(Transformers transformers) => transformers.ImageSegmentationPipeline(ModelId, ModelOptions);
 
     void Choose(string url)
     {

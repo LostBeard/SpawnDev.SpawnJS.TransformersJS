@@ -21,6 +21,12 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.Demos
         /// <summary>Where the model runs, one of <see cref="Device"/>.</summary>
         public string? RunsOn { get; set; }
 
+        /// <summary>Moves the demo to another <see cref="Device"/>. Null when there is no choice.</summary>
+        public Func<string, Task>? SwitchDevice { get; set; }
+
+        /// <summary>Finds a better message for an error, or returns null.</summary>
+        public Func<string, Task<string?>>? Explain { get; set; }
+
         public event Action? Changed;
 
         /// <summary>Pass this as <see cref="PretrainedOptions.OnProgress"/>.</summary>
@@ -55,9 +61,22 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.Demos
             }
             catch (Exception ex)
             {
-                Error = ex.Message;
+                var message = Error = ex.Message;
                 Set(DemoState.Failed);
+                if (Explain == null || await Explain(message) is not { } explanation) return;
+                // it can take a while, and the visitor may have tried again
+                if (State != DemoState.Failed || Error != message) return;
+                Error = explanation;
+                Changed?.Invoke();
             }
+        }
+
+        /// <summary>Forgets the last run.</summary>
+        public void Reset()
+        {
+            Error = null;
+            Loaded = Total = 0;
+            Set(DemoState.Idle);
         }
 
         void Set(DemoState state)

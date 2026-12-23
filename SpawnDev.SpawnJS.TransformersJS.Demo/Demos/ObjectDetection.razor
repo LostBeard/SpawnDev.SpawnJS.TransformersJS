@@ -24,7 +24,9 @@
     const string ModelId = "onnx-community/rfdetr_nano-ONNX";
 
     const string Sample = """
-        await using var pipe = await transformers.ObjectDetectionPipeline("onnx-community/rfdetr_nano-ONNX");
+        await using var pipe = await transformers.ObjectDetectionPipeline(
+            "onnx-community/rfdetr_nano-ONNX",
+            new() { Device = Device.WebGPU });
 
         ObjectDetectionOutput[] objects = await pipe.Call(photoUrl, new() { Threshold = 0.5, Percentage = true });
 
@@ -42,11 +44,10 @@
 
     IEnumerable<ObjectDetectionOutput> Visible => objects.Where(x => x.Score >= minimum);
 
-    protected override Task<ObjectDetectionPipeline> Load(Transformers transformers)
-    {
-        Run.RunsOn = Device.Wasm;
-        return transformers.ObjectDetectionPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
-    }
+    // Q4 would be 24 MB in place of 103, but it moves boxes and finds the car in the second photo twice
+    protected override string GpuDtype => Dtype.Fp32;
+
+    protected override Task<ObjectDetectionPipeline> Load(Transformers transformers) => transformers.ObjectDetectionPipeline(ModelId, ModelOptions);
 
     void Choose(string url)
     {

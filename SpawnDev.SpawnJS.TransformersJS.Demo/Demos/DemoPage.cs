@@ -10,6 +10,7 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.Demos
     {
         T? _loaded;
         bool _disposed;
+        Task _device = Task.CompletedTask;
 
         [Inject]
         protected SpawnJSRuntime JS { get; set; } = default!;
@@ -25,6 +26,20 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.Demos
         /// </summary>
         protected virtual bool UseWorker => true;
 
+        /// <summary>The precision of the model on the GPU. With it, the page lets the visitor choose between CPU and GPU.</summary>
+        protected virtual string? GpuDtype => null;
+
+        /// <summary>Whether a page with that choice starts on the GPU.</summary>
+        protected virtual bool StartOnGpu => true;
+
+        /// <summary>How a page with that choice loads its model.</summary>
+        protected PretrainedModelOptions ModelOptions => new()
+        {
+            Device = Run.RunsOn!,
+            Dtype = Run.RunsOn == Device.WebGPU ? GpuDtype! : Dtype.Q8,
+            OnProgress = Run.OnProgress,
+        };
+
         /// <summary>Loads what the demo runs.</summary>
         protected abstract Task<T> Load(Transformers transformers);
 
@@ -32,6 +47,26 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.Demos
         {
             OnnxWorker.Require(Navigation, UseWorker);
             Run.Changed += StateHasChanged;
+            Run.Explain = message => Downloads.Explain(JS, message);
+        }
+
+        protected override Task OnInitializedAsync() => _device = ChooseDevice();
+
+        async Task ChooseDevice()
+        {
+            if (GpuDtype == null) return;
+            Run.RunsOn = Device.Wasm;
+            if (!await TransformersEnv.IsWebGPUAvailable()) return;
+            if (StartOnGpu) Run.RunsOn = Device.WebGPU;
+            Run.SwitchDevice = SwitchDevice;
+        }
+
+        async Task SwitchDevice(string device)
+        {
+            if (Run.Busy || device == Run.RunsOn) return;
+            Run.RunsOn = device;
+            Run.Reset();
+            await Unload();
         }
 
         /// <summary>Runs <paramref name="action"/>. The first time, it loads the model before.</summary>
@@ -49,6 +84,7 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.Demos
         async Task LoadOnce()
         {
             if (_loaded != null) return;
+            await _device;
             using var transformers = await Transformers.Init();
             OnnxWorker.Start(transformers, UseWorker);
             _loaded = await Load(transformers);

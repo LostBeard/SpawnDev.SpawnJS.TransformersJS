@@ -8,7 +8,19 @@
         <div><dt>Task</dt><dd><code>@Info.Task</code></dd></div>
         <div><dt>Model</dt><dd><a href="@($"https://huggingface.co/{Model}")" target="_blank" rel="noopener">@Model</a></dd></div>
         <div><dt>Download</dt><dd>@Info.Download, once</dd></div>
-        @if (Run.RunsOn != null)
+        @if (Run.SwitchDevice != null)
+        {
+            <div>
+                <dt><label for="device">Runs on</label></dt>
+                <dd>
+                    <select id="device" value="@Run.RunsOn" disabled="@Run.Busy" @onchange="e => Run.SwitchDevice!((string)e.Value!)">
+                        <option value="@Device.WebGPU">GPU (WebGPU)</option>
+                        <option value="@Device.Wasm">CPU (WebAssembly)</option>
+                    </select>
+                </dd>
+            </div>
+        }
+        else if (Run.RunsOn != null)
         {
             <div><dt>Runs on</dt><dd>@(Run.RunsOn == Device.WebGPU ? "GPU (WebGPU)" : "CPU (WebAssembly)")</dd></div>
         }

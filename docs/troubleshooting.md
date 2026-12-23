@@ -1,5 +1,19 @@
 # Troubleshooting
 
+## Failed to fetch
+
+`Failed to fetch` in Chrome and Edge, `NetworkError when attempting to fetch resource` in Firefox, `Load failed` in Safari: the browser could not download a file, and does not tell the page why. The console of the browser (F12) names the file and the reason.
+
+A common reason is an ad blocker or privacy add-on. `ERR_BLOCKED_BY_CLIENT` in the console means that. Three addresses have to be allowed, in a firewall too:
+
+| Address | What comes from it |
+|---|---|
+| `huggingface.co` | The configuration of the models. It redirects large files to its download servers |
+| `*.hf.co`, such as `us.aws.cdn.hf.co` | The models |
+| `cdn.jsdelivr.net` | ONNX Runtime, which runs the models |
+
+To not depend on them, [host everything yourself](configuration.md#host-everything-yourself).
+
 ## Every model fails after changing `Proxy`
 
 `worker not ready` or `WebAssembly is not initialized yet.`
@@ -45,6 +59,8 @@ A GPU without 16 bit floats cannot run `Fp16` and `Q4F16`. Use `Fp32` or `Q4`.
 ## The output is nonsense on WebGPU
 
 Random words, noise for a depth map, or no objects found, without an error: models with 16 bit floats can calculate wrong on a GPU that reports support for them. We saw it with `Fp16` and `Q4F16` on an Intel Iris Plus Graphics 640 with a driver from 2018, where `Q4` was correct and as fast. Use `Q4` or `Fp32`. A newer driver may help too.
+
+A single model can be wrong in every precision: on the same GPU, `Xenova/modnet` cut out the wrong parts of a photo with `Fp32` and `Q4`. Compare a model on WebGPU with its result on `Wasm` before you rely on it.
 
 ## A file is not found
 

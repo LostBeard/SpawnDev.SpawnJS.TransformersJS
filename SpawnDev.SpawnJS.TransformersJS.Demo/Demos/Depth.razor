@@ -43,11 +43,12 @@
     string? depth;
     int split = 50;
 
-    protected override Task<DepthEstimationPipeline> Load(Transformers transformers)
-    {
-        Run.RunsOn = Device.Wasm;
-        return transformers.DepthEstimationPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
-    }
+    protected override string GpuDtype => Dtype.Q4;
+
+    // The CPU needed 5.5 seconds and an integrated GPU 13.8 (Intel Iris Plus Graphics 640). A graphics card can be the better choice.
+    protected override bool StartOnGpu => false;
+
+    protected override Task<DepthEstimationPipeline> Load(Transformers transformers) => transformers.DepthEstimationPipeline(ModelId, ModelOptions);
 
     void Choose(string url)
     {
