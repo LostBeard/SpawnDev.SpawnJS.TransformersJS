@@ -57,8 +57,9 @@ pre { margin: 0; padding: 16px 18px; overflow-x: auto; border-radius: var(--radi
 .demos span { font-size: 0.9375rem; }
 
 /* demo page */
-.facts { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 16px 0 0; font-size: 0.9375rem; }
-.facts div { display: flex; gap: 8px; }
+.facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 28px; margin: 16px 0 0; font-size: 0.9375rem; }
+.facts div { display: flex; align-items: center; gap: 8px; }
+.facts select { min-height: 32px; padding: 2px 8px; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .demo-body { display: grid; gap: 16px; margin-top: 24px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
