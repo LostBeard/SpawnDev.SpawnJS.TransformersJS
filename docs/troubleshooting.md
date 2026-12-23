@@ -64,8 +64,10 @@ A single model can be wrong on every GPU. We saw two, on an Apple GPU too:
 
 | Model | On WebGPU |
 |---|---|
-| `Xenova/modnet` (background removal) | The wrong cutout with every precision. Use `Wasm` |
+| `Xenova/modnet` (background removal) | The wrong cutout with every precision, because of a bug in the ONNX Runtime of Transformers.js 4.3.2 ([report](https://github.com/huggingface/transformers.js/issues/2023), [test page](https://lostbeard.github.io/onnxruntime-web-conv-channels/)). Use `Wasm` |
 | `onnx-community/rfdetr_nano-ONNX` (object detection) | Finds nothing with `Fp16`, and boxes are off with `Q4`. Use `Fp32` |
+
+The same bug makes other models wrong that have a `Conv` with 6, 9, 15, 99 or another number of input channels that is a multiple of 3 but not of 4 (3 itself is right).
 
 Compare a model on WebGPU with its result on `Wasm` before you rely on it.
 

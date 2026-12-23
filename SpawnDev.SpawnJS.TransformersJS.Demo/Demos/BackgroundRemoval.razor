@@ -31,8 +31,9 @@
     string photo = SamplePhoto.Portrait.Url;
     string? cutout;
 
-    // Only on the CPU: with WebGPU the cutout is wrong, 24 % away from the full model on the CPU (Q8 on the CPU: 3 %). It is the same on an
-    // Intel and an Apple GPU, with every precision. Seen with Transformers.js 4.3.2.
+    // WORKAROUND: only on the CPU, because with WebGPU the cutout is wrong on every GPU and with every precision. The ONNX Runtime of
+    // Transformers.js 4.3.2 calculates a Conv with 99 input channels wrong. Remove this when Transformers.js has ONNX Runtime 1.32.0 or later:
+    // https://github.com/huggingface/transformers.js/issues/2023
     protected override Task<BackgroundRemovalPipeline> Load(Transformers transformers)
     {
         Run.RunsOn = Device.Wasm;
