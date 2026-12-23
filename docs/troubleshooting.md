@@ -38,7 +38,7 @@ The page cannot use WebGPU for its models then.
 
 ## WebGPU is not available
 
-`TransformersEnv.IsWebGPUAvailable()` returns false when the browser has no WebGPU, has it switched off, or does not support the graphics card. `chrome://gpu` shows the reason in Chrome. WebGPU needs a secure page: `https://`, or `http://localhost`.
+`TransformersEnv.IsWebGPUAvailable()` returns false when the browser has no WebGPU, has it switched off, or does not support the graphics card. It is also false when the browser has only a software adapter, which calculates WebGPU on the processor: a chat model needed 10 seconds for each token with it, and is much faster on `Wasm`. `chrome://gpu` shows the reason in Chrome. WebGPU needs a secure page: `https://`, or `http://localhost`.
 
 A GPU without 16 bit floats cannot run `Fp16` and `Q4F16`. Use `Fp32` or `Q4`.
 

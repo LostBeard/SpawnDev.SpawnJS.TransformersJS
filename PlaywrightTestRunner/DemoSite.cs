@@ -10,7 +10,7 @@ using System.Diagnostics;
 namespace PlaywrightTestRunner.Browser
 {
     /// <summary>
-    /// The published demo app on a local web server, and the browser that opens it. Shared by all tests of a run.
+    /// The published demo app, on a local web server or deployed, and the browser that opens it. Shared by all tests of a run.
     /// </summary>
     [SetUpFixture]
     public class DemoSite
@@ -21,7 +21,7 @@ namespace PlaywrightTestRunner.Browser
         static IBrowserContext? _context;
 
         /// <summary>The address of the demo app.</summary>
-        public static string BaseUrl { get; } = $"http://localhost:{Settings.Port}/";
+        public static string BaseUrl { get; } = Settings.DemoUrl ?? $"http://localhost:{Settings.Port}/";
 
         /// <summary>The browser context all pages are opened in, so they share downloaded models.</summary>
         public static IBrowserContext Context => _context ?? throw new InvalidOperationException("The browser was not started.");
@@ -29,9 +29,12 @@ namespace PlaywrightTestRunner.Browser
         [OneTimeSetUp]
         public async Task Start()
         {
-            var wwwRoot = Settings.DemoWwwRoot ?? await Publish();
-            _server = Serve(wwwRoot);
-            await _server.StartAsync();
+            if (Settings.DemoUrl == null)
+            {
+                var wwwRoot = Settings.DemoWwwRoot ?? await Publish();
+                _server = Serve(wwwRoot);
+                await _server.StartAsync();
+            }
             await StartBrowser();
         }
 
@@ -95,7 +98,7 @@ namespace PlaywrightTestRunner.Browser
                 Assert.That(exitCode, Is.Zero, "playwright install failed");
             }
             _playwright = await Playwright.CreateAsync();
-            string[] args = ["--enable-unsafe-webgpu"];
+            string[] args = ["--enable-unsafe-webgpu", .. Settings.BrowserArgs];
             if (Settings.BrowserProfile != null)
             {
                 _context = await _playwright.Chromium.LaunchPersistentContextAsync(Settings.BrowserProfile, new() { Channel = Settings.BrowserChannel, Headless = !Settings.Headed, Args = args });

@@ -64,37 +64,49 @@ namespace SpawnDev.SpawnJS.TransformersJS
         /// <summary>
         /// Whether this browser has WebGPU and a graphics card it can use. Models then run faster with <see cref="Device.WebGPU"/>.
         /// </summary>
-        public static async Task<bool> IsWebGPUAvailable()
+        /// <param name="allowSoftware">
+        /// True to also accept a WebGPU that the browser calculates on the processor because there is no graphics card. Models give the same
+        /// results with it, far slower than with <see cref="Device.Wasm"/>, so it is only good for tests. Default: false.
+        /// </param>
+        public static async Task<bool> IsWebGPUAvailable(bool allowSoftware = false)
         {
-            using var adapter = await RequestAdapter();
+            using var adapter = await RequestAdapter(allowSoftware);
             return adapter != null;
         }
 
         /// <summary>
         /// Whether WebGPU can use 16 bit floating point numbers here, which <see cref="Dtype.Fp16"/> and <see cref="Dtype.Q4F16"/> need.
         /// </summary>
-        public static async Task<bool> IsWebGPUFp16Available()
+        /// <param name="allowSoftware">True to also accept a WebGPU without a graphics card, see <see cref="IsWebGPUAvailable"/>. Default: false.</param>
+        public static async Task<bool> IsWebGPUFp16Available(bool allowSoftware = false)
         {
-            using var adapter = await RequestAdapter();
+            using var adapter = await RequestAdapter(allowSoftware);
             if (adapter == null) return false;
             using var features = adapter.Features;
             return features.Has("shader-f16");
         }
 
-        static async Task<GPUAdapter?> RequestAdapter()
+        static async Task<GPUAdapter?> RequestAdapter(bool allowSoftware)
         {
             using var navigator = new Navigator();
             using var gpu = navigator.Gpu;
             if (gpu == null) return null;
+            GPUAdapter? adapter;
             try
             {
-                return await gpu.RequestAdapter();
+                adapter = await gpu.RequestAdapter();
             }
             catch
             {
                 // some browsers reject instead of returning null when the graphics driver is blocked
                 return null;
             }
+            if (adapter == null || allowSoftware) return adapter;
+            // the property moved from the adapter to its info, older browsers have the first
+            var software = adapter.JSRef!.Get<bool?>("info?.isFallbackAdapter") ?? adapter.JSRef.Get<bool?>("isFallbackAdapter") ?? false;
+            if (!software) return adapter;
+            adapter.Dispose();
+            return null;
         }
     }
 

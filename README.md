@@ -252,6 +252,8 @@ The test run publishes the demo as a trimmed Release build, serves it, and runs 
 | `TEST_PAGES` | How many pages run tests at the same time |
 | `BROWSER_CHANNEL` | An installed browser, `chrome` or `msedge`, in place of Playwright's Chromium |
 | `BROWSER_PROFILE` | A folder that keeps downloaded models between runs |
+| `BROWSER_ARGS` | More arguments for the browser. `--use-webgpu-adapter=swiftshader` tests a PC without a graphics card |
+| `DEMO_URL` | Tests a deployed demo at this address in place of a local build |
 
 To run the demo: `dotnet run --project SpawnDev.SpawnJS.TransformersJS.Demo`.
 

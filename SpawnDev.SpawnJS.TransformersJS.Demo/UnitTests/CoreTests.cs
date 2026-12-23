@@ -50,6 +50,26 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.UnitTests
             Equal("high-performance", webgpu.PowerPreference);
         }
 
+        // Runs both ways: a PC has a graphics card, the machines of GitHub Actions have a software adapter
+        [TestMethod]
+        public async Task WebGPUWithoutGraphicsCard()
+        {
+            using var navigator = new Navigator();
+            using var gpu = navigator.Gpu;
+            using var adapter = gpu == null ? null : await gpu.RequestAdapter();
+            if (adapter == null)
+            {
+                True(!await TransformersEnv.IsWebGPUAvailable(allowSoftware: true), "there is no adapter");
+                throw new UnsupportedTestException("this browser has no WebGPU adapter");
+            }
+            using var info = adapter.Info;
+            var software = info.JSRef!.Get<bool>("isFallbackAdapter");
+            True(software || info.Architecture != "swiftshader", "SwiftShader calculates on the processor");
+            Equal(!software, await TransformersEnv.IsWebGPUAvailable(), "a graphics card");
+            Equal(true, await TransformersEnv.IsWebGPUAvailable(allowSoftware: true), "any adapter");
+            if (software) Equal(false, await TransformersEnv.IsWebGPUFp16Available(), "16 bit floats without a graphics card");
+        }
+
         [TestMethod(Timeout = ModelTimeout)]
         public async Task ProgressAndErrors()
         {

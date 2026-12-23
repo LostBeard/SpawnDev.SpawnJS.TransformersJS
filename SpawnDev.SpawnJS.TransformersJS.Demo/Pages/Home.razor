@@ -8,7 +8,7 @@
     <pre><code>dotnet add package SpawnDev.SpawnJS.TransformersJS</code></pre>
     @if (webgpu != null)
     {
-        <p class="hint">@(webgpu == true ? "This browser has WebGPU, so the chat demo runs on your GPU." : "This browser has no WebGPU. The demos run on the CPU, and the chat demo uses a smaller model.")</p>
+        <p class="hint">@(webgpu == true ? "This browser has WebGPU, so the chat demo runs on your GPU." : "This browser cannot use a GPU here. The demos run on the CPU, and the chat demo uses a smaller model.")</p>
     }
 </header>
 

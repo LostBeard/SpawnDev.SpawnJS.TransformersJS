@@ -13,11 +13,17 @@ namespace PlaywrightTestRunner
         /// <summary>DEMO_WWWROOT: an already published wwwroot folder to test. Default: publish the demo first, so that a run never tests an old build.</summary>
         public static string? DemoWwwRoot { get; } = Get("DEMO_WWWROOT");
 
+        /// <summary>DEMO_URL: the address of a deployed demo to test, with a slash at the end. Default: test a build on a local web server.</summary>
+        public static string? DemoUrl { get; } = Get("DEMO_URL");
+
         /// <summary>BROWSER_CHANNEL: an installed browser, <c>chrome</c> or <c>msedge</c>. Default: the Chromium of Playwright.</summary>
         public static string? BrowserChannel { get; } = Get("BROWSER_CHANNEL");
 
         /// <summary>BROWSER_PROFILE: a folder for the browser profile, which keeps downloaded models between runs. Default: a new profile each time.</summary>
         public static string? BrowserProfile { get; } = Get("BROWSER_PROFILE");
+
+        /// <summary>BROWSER_ARGS: more arguments for the browser, with spaces between. <c>--use-webgpu-adapter=swiftshader</c> tests a PC without a graphics card.</summary>
+        public static string[] BrowserArgs { get; } = Get("BROWSER_ARGS")?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
 
         /// <summary>HEADED=1: show the browser.</summary>
         public static bool Headed { get; } = Get("HEADED") == "1";

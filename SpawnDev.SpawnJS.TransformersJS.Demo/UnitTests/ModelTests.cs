@@ -160,7 +160,7 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.UnitTests
         [TestMethod(Timeout = ModelTimeout)]
         public async Task WebGPU()
         {
-            if (!await TransformersEnv.IsWebGPUAvailable()) throw new UnsupportedTestException("this browser has no WebGPU adapter");
+            if (!await TransformersEnv.IsWebGPUAvailable(allowSoftware: true)) throw new UnsupportedTestException("this browser has no WebGPU adapter");
             using var transformers = await Transformers.Init();
             await using var pipe = await transformers.FeatureExtractionPipeline("hf-internal-testing/tiny-random-BertModel", new() { Dtype = Dtype.Fp32, Device = Device.WebGPU });
             await using var cpu = await transformers.FeatureExtractionPipeline("hf-internal-testing/tiny-random-BertModel", Fp32);
@@ -172,7 +172,7 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.UnitTests
         [TestMethod(Timeout = ModelTimeout)]
         public async Task WebGPUBuffers()
         {
-            if (!await TransformersEnv.IsWebGPUAvailable()) throw new UnsupportedTestException("this browser has no WebGPU adapter");
+            if (!await TransformersEnv.IsWebGPUAvailable(allowSoftware: true)) throw new UnsupportedTestException("this browser has no WebGPU adapter");
             const string modelId = "hf-internal-testing/tiny-random-vit";
             using var transformers = await Transformers.Init();
             // leave the output on the GPU
