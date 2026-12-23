@@ -256,7 +256,7 @@ Tensor values = output.PredictedDepth;       // the values of the model
 
 ### Image to image
 
-Super resolution, for example.
+Super resolution, for example. It is slow on the CPU: it took about a minute for 256 by 256 pixels on a small PC that was busy with other work.
 
 ```csharp
 await using var pipe = await transformers.ImageToImagePipeline("Xenova/swin2SR-classical-sr-x2-64");
