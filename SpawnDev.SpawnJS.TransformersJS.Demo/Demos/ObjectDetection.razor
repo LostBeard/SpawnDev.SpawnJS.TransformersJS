@@ -21,12 +21,10 @@
 </DemoShell>
 
 @code {
-    const string ModelId = "Xenova/yolos-tiny";
+    const string ModelId = "onnx-community/rfdetr_nano-ONNX";
 
     const string Sample = """
-        await using var pipe = await transformers.ObjectDetectionPipeline(
-            "Xenova/yolos-tiny",
-            new() { Device = Device.WebGPU, Dtype = Dtype.Fp16 });
+        await using var pipe = await transformers.ObjectDetectionPipeline("onnx-community/rfdetr_nano-ONNX");
 
         ObjectDetectionOutput[] objects = await pipe.Call(photoUrl, new() { Threshold = 0.5, Percentage = true });
 
@@ -44,11 +42,10 @@
 
     IEnumerable<ObjectDetectionOutput> Visible => objects.Where(x => x.Score >= minimum);
 
-    protected override async Task<ObjectDetectionPipeline> Load(Transformers transformers)
+    protected override Task<ObjectDetectionPipeline> Load(Transformers transformers)
     {
-        var gpu = await TransformersEnv.IsWebGPUFp16Available();
-        Run.RunsOn = gpu ? Device.WebGPU : Device.Wasm;
-        return await transformers.ObjectDetectionPipeline(ModelId, new() { Device = Run.RunsOn, Dtype = gpu ? Dtype.Fp16 : Dtype.Q8, OnProgress = Run.OnProgress });
+        Run.RunsOn = Device.Wasm;
+        return transformers.ObjectDetectionPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
     }
 
     void Choose(string url)

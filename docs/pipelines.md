@@ -203,7 +203,7 @@ ClassificationOutput[] output = await pipe.Call(photoUrl, ["a cat", "a dog"], ne
 One image for each call.
 
 ```csharp
-await using var pipe = await transformers.ObjectDetectionPipeline("Xenova/yolos-tiny");
+await using var pipe = await transformers.ObjectDetectionPipeline("onnx-community/rfdetr_nano-ONNX");
 
 foreach (ObjectDetectionOutput item in await pipe.Call(photoUrl, new() { Threshold = 0.8 }))
 {

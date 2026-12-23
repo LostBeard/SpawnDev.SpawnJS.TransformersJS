@@ -14,12 +14,25 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.Demos
         [Inject]
         protected SpawnJSRuntime JS { get; set; } = default!;
 
+        [Inject]
+        NavigationManager Navigation { get; set; } = default!;
+
         protected DemoRun Run { get; } = new();
+
+        /// <summary>
+        /// Runs models in a worker, so that the page keeps responding. False for chat: Transformers.js can only leave the cache of a
+        /// language model on the GPU without the worker, and copying it for each token makes an answer about four times slower.
+        /// </summary>
+        protected virtual bool UseWorker => true;
 
         /// <summary>Loads what the demo runs.</summary>
         protected abstract Task<T> Load(Transformers transformers);
 
-        protected override void OnInitialized() => Run.Changed += StateHasChanged;
+        protected override void OnInitialized()
+        {
+            OnnxWorker.Require(Navigation, UseWorker);
+            Run.Changed += StateHasChanged;
+        }
 
         /// <summary>Runs <paramref name="action"/>. The first time, it loads the model before.</summary>
         protected Task Execute(Func<T, Task> action) => Run.Start(LoadOnce, () => action(_loaded!));
@@ -37,6 +50,7 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.Demos
         {
             if (_loaded != null) return;
             using var transformers = await Transformers.Init();
+            OnnxWorker.Start(transformers, UseWorker);
             _loaded = await Load(transformers);
             // the page was left while the model was loading
             if (_disposed) await Unload();

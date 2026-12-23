@@ -1,5 +1,6 @@
 @page "/tests"
 @using SpawnDev.UnitTesting.Browser
+@inject NavigationManager Navigation
 
 <PageTitle>Unit tests</PageTitle>
 <h1>Unit tests</h1>
@@ -8,4 +9,10 @@
 
 @code {
     static readonly System.Reflection.Assembly[] assemblies = [typeof(Tests).Assembly];
+
+    protected override void OnInitialized()
+    {
+        OnnxWorker.Require(Navigation, false);
+        OnnxWorker.StartDefault();
+    }
 }

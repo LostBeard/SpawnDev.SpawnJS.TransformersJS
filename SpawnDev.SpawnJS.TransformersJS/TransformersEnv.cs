@@ -138,7 +138,8 @@ namespace SpawnDev.SpawnJS.TransformersJS
         public int NumThreads { get => JSRef!.Get<int?>("numThreads") ?? 0; set => JSRef!.Set("numThreads", value); }
 
         /// <summary>
-        /// True to run WebAssembly models in a web worker, so that the page stays responsive. Default: false. It does not work with WebGPU.
+        /// True to run ONNX Runtime in a web worker, so that the page stays responsive while a model runs. Default: false. Set it before the first
+        /// model is loaded: after that, a change makes every model on the page fail. Tensors on the GPU need it off.
         /// </summary>
         public bool Proxy { get => JSRef!.Get<bool?>("proxy") ?? false; set => JSRef!.Set("proxy", value); }
 

@@ -38,7 +38,7 @@
     const string Sample = """
         await using var pipe = await transformers.TextGenerationPipeline(
             "HuggingFaceTB/SmolLM2-360M-Instruct",
-            new() { Device = Device.WebGPU, Dtype = Dtype.Q4F16 });
+            new() { Device = Device.WebGPU, Dtype = Dtype.Q4 });
 
         List<ChatMessage> messages =
         [
@@ -55,6 +55,8 @@
 
     static readonly string[] suggestions = ["Why is the sky blue?", "Write a haiku about winter", "Give me three names for a cat"];
 
+    protected override bool UseWorker => false;
+
     readonly List<ChatMessage> messages = [];
     string modelId = "HuggingFaceTB/SmolLM2-360M-Instruct";
     string prompt = "";
@@ -63,11 +65,12 @@
 
     protected override async Task<TextGenerationPipeline> Load(Transformers transformers)
     {
-        // without a GPU, or on one without 16 bit floats, a smaller model runs on the CPU
-        var gpu = await TransformersEnv.IsWebGPUFp16Available();
+        // Without a GPU, a smaller model runs on the CPU. Q4F16 would be a smaller download than Q4, but its answers are nonsense on
+        // some GPUs that report support for 16 bit floats (seen on an Intel Iris Plus Graphics 640).
+        var gpu = await TransformersEnv.IsWebGPUAvailable();
         if (!gpu) modelId = "HuggingFaceTB/SmolLM2-135M-Instruct";
         Run.RunsOn = gpu ? Device.WebGPU : Device.Wasm;
-        return await transformers.TextGenerationPipeline(modelId, new() { Device = Run.RunsOn, Dtype = gpu ? Dtype.Q4F16 : Dtype.Q8, OnProgress = Run.OnProgress });
+        return await transformers.TextGenerationPipeline(modelId, new() { Device = Run.RunsOn, Dtype = gpu ? Dtype.Q4 : Dtype.Q8, OnProgress = Run.OnProgress });
     }
 
     async Task Send(string text)

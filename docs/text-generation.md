@@ -3,7 +3,7 @@
 ```csharp
 await using var pipe = await transformers.TextGenerationPipeline(
     "HuggingFaceTB/SmolLM2-360M-Instruct",
-    new() { Device = Device.WebGPU, Dtype = Dtype.Q4F16 });
+    new() { Device = Device.WebGPU, Dtype = Dtype.Q4 });
 ```
 
 Use a model with "Instruct" or "it" in its name for chat. Base models only continue a text.
@@ -35,6 +35,8 @@ await foreach (string text in pipe.Stream(messages, new() { MaxNewTokens = 256 }
     StateHasChanged();
 }
 ```
+
+With some tokenizers, such as the one of Llama, the first piece has no space at the start, while the text of `Call` has one. Transformers.js does the same in JavaScript. It matters when you continue a text and add the pieces to it.
 
 Cancelling the token stops the model after the current token and throws `OperationCanceledException`. Leaving the loop with `break` stops the model too.
 

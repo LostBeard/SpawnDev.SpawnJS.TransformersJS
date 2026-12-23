@@ -26,9 +26,7 @@
     const string ModelId = "onnx-community/depth-anything-v2-small";
 
     const string Sample = """
-        await using var pipe = await transformers.DepthEstimationPipeline(
-            "onnx-community/depth-anything-v2-small",
-            new() { Device = Device.WebGPU, Dtype = Dtype.Fp16 });
+        await using var pipe = await transformers.DepthEstimationPipeline("onnx-community/depth-anything-v2-small");
 
         using DepthEstimationOutput output = await pipe.Call(photoUrl);
 
@@ -45,11 +43,10 @@
     string? depth;
     int split = 50;
 
-    protected override async Task<DepthEstimationPipeline> Load(Transformers transformers)
+    protected override Task<DepthEstimationPipeline> Load(Transformers transformers)
     {
-        var gpu = await TransformersEnv.IsWebGPUFp16Available();
-        Run.RunsOn = gpu ? Device.WebGPU : Device.Wasm;
-        return await transformers.DepthEstimationPipeline(ModelId, new() { Device = Run.RunsOn, Dtype = gpu ? Dtype.Fp16 : Dtype.Q8, OnProgress = Run.OnProgress });
+        Run.RunsOn = Device.Wasm;
+        return transformers.DepthEstimationPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
     }
 
     void Choose(string url)

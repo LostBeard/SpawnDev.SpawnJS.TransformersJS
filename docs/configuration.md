@@ -32,7 +32,7 @@ The precision of the weights. A smaller one downloads faster and needs less memo
 | `Fp16` | 16 | On WebGPU it needs `TransformersEnv.IsWebGPUFp16Available()` |
 | `Q8`, `Int8`, `Uint8` | 8 | Best on `Wasm` |
 | `Q4`, `Bnb4` | 4 | |
-| `Q4F16` | 4, calculates with 16 | Best for language models on WebGPU |
+| `Q4F16` | 4, calculates with 16 | The smallest for language models on WebGPU. Needs 16 bit floats, like `Fp16` |
 
 Models with several parts can have a value for each. The names are the names of the files:
 
@@ -77,7 +77,7 @@ env.LogLevel = TransformersLogLevel.Error;
 
 An app can work without any other server.
 
-**Models.** Download the files of a model from its page on the Hub, keep the folder structure (`models/Xenova/yolos-tiny/onnx/model_quantized.onnx`), and use the settings above. Your server has to serve `.onnx` files, and a missing file must be a 404 and not your `index.html`.
+**Models.** Download the files of a model from its page on the Hub, keep the folder structure (`models/onnx-community/rfdetr_nano-ONNX/onnx/model_quantized.onnx`), and use the settings above. Your server has to serve `.onnx` files, and a missing file must be a 404 and not your `index.html`.
 
 **ONNX Runtime.** Its WebAssembly files come from the jsDelivr CDN by default. To serve them yourself, copy two files from the [`onnxruntime-web`](https://www.npmjs.com/package/onnxruntime-web) package. The version has to be the one Transformers.js was built with: `onnx.Versions["web"]`.
 
@@ -106,4 +106,13 @@ Cross-Origin-Embedder-Policy: credentialless
 
 ## Keep the page responsive
 
-On `Wasm`, a model blocks the page while it runs. `wasm.Proxy = true` moves ONNX Runtime to a worker. It does not work together with WebGPU.
+On `Wasm`, a model blocks the page while it runs. Move ONNX Runtime to a worker before you load the first model:
+
+```csharp
+using var env = transformers.Env;
+using var onnx = env.Onnx;
+using var wasm = onnx.Wasm;
+wasm.Proxy = true;
+```
+
+A run takes about as long as before, and the page keeps responding. ONNX Runtime starts once, with the first model. If you change `Proxy` after that, every model on the page fails until the page is loaded again. In a Blazor app, moving to another page of the app does not load the page again. Leave it off for language models on WebGPU: Transformers.js can only keep their cache on the GPU without the worker, and copying it for each token is slow (3 tokens per second in place of 12 in one measurement). Tensors on the GPU (`PreferredOutputLocation`, `OnnxTensor.FromGPUBuffer`) need it off too.

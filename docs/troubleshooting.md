@@ -1,5 +1,11 @@
 # Troubleshooting
 
+## Every model fails after changing `Proxy`
+
+`worker not ready` or `WebAssembly is not initialized yet.`
+
+ONNX Runtime starts once, with the first model. Set `OnnxWasmEnv.Proxy` before that, or load the page again. See [keep the page responsive](configuration.md#keep-the-page-responsive).
+
 ## After one model failed, all others fail with the same message
 
 This is a bug in Transformers.js 4.3.2. When ONNX Runtime cannot load a model, or a model fails while it runs, every later model on the page fails with the first error. Reload the page. It is fixed in the source of Transformers.js, and this package will include it with their next release.
@@ -35,6 +41,10 @@ The page cannot use WebGPU for its models then.
 `TransformersEnv.IsWebGPUAvailable()` returns false when the browser has no WebGPU, has it switched off, or does not support the graphics card. `chrome://gpu` shows the reason in Chrome. WebGPU needs a secure page: `https://`, or `http://localhost`.
 
 A GPU without 16 bit floats cannot run `Fp16` and `Q4F16`. Use `Fp32` or `Q4`.
+
+## The output is nonsense on WebGPU
+
+Random words, noise for a depth map, or no objects found, without an error: models with 16 bit floats can calculate wrong on a GPU that reports support for them. We saw it with `Fp16` and `Q4F16` on an Intel Iris Plus Graphics 640 with a driver from 2018, where `Q4` was correct and as fast. Use `Q4` or `Fp32`. A newer driver may help too.
 
 ## A file is not found
 

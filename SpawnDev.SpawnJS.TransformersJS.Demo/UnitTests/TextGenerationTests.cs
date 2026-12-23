@@ -40,7 +40,8 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.UnitTests
             await using var pipe = await transformers.TextGenerationPipeline(Llama, Fp32);
             var pieces = new List<string>();
             await foreach (var text in pipe.Stream(Chat, new() { MaxNewTokens = 3 })) pieces.Add(text);
-            Equal(" Southern abund Load", string.Concat(pieces));
+            // no space at the start, unlike the result of Call: the streamer of Transformers.js decodes the new tokens without the prompt
+            Equal("Southern abund Load", string.Concat(pieces));
             True(pieces.Count > 1, $"the text came in {pieces.Count} pieces");
 
             pieces.Clear();

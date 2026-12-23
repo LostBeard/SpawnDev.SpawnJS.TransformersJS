@@ -128,7 +128,7 @@ The first call downloads the model from Hugging Face. The browser keeps it for t
 ```csharp
 await using var pipe = await transformers.TextGenerationPipeline(
     "HuggingFaceTB/SmolLM2-360M-Instruct",
-    new() { Device = Device.WebGPU, Dtype = Dtype.Q4F16 });
+    new() { Device = Device.WebGPU, Dtype = Dtype.Q4 });
 
 ChatMessage[] messages =
 [
@@ -207,8 +207,8 @@ using var logits = output.Logits;   // float32[2, 2]
 | Setting | Use it for |
 |---|---|
 | `Device.Wasm` (default) with `Dtype.Q8` (default) | Small models. Runs in every browser. |
-| `Device.WebGPU` with `Dtype.Fp16` or `Dtype.Q4F16` | Language models and large vision models. Needs a GPU with 16 bit floats: `TransformersEnv.IsWebGPUFp16Available()`. |
-| `Device.WebGPU` with `Dtype.Fp32` or `Dtype.Q4` | GPUs without 16 bit floats. |
+| `Device.WebGPU` with `Dtype.Q4` or `Dtype.Fp32` | Language models and large vision models. |
+| `Device.WebGPU` with `Dtype.Q4F16` or `Dtype.Fp16` | The same with a smaller download, on a GPU with 16 bit floats: `TransformersEnv.IsWebGPUFp16Available()`. Not every GPU that has them [calculates right](docs/troubleshooting.md#the-output-is-nonsense-on-webgpu). |
 
 Not every model has every precision. `ModelRegistry.GetAvailableDtypes(modelId)` lists them. See [docs/configuration.md](docs/configuration.md) for download progress, caching, self-hosting and threads.
 

@@ -8,6 +8,8 @@
 		<Version>1.0.0</Version>
 		<!-- The Transformers.js release bundled in wwwroot. The file name, Transformers.BundledVersion and the README badge follow it. -->
 		<TransformersJSVersion>4.3.2</TransformersJSVersion>
+		<!-- Set it on the command line or as an environment variable to test with another SpawnJS. -->
+		<SpawnJSVersion Condition="'$(SpawnJSVersion)' == ''">3.0.17</SpawnJSVersion>
 		<PackageReleaseNotes>v1.0.0 - First release. Wraps Transformers.js 4.3.2. Full history: CHANGELOG.md</PackageReleaseNotes>
 		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -34,7 +36,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="SpawnDev.SpawnJS" Version="3.0.17" />
+		<PackageReference Include="SpawnDev.SpawnJS" Version="$(SpawnJSVersion)" />
 	</ItemGroup>
 
 	<!-- What the trimmer has to keep. It travels in the assembly, so apps can be trimmed without knowing about it. -->

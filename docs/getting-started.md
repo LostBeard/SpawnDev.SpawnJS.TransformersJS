@@ -66,11 +66,11 @@ await using var pipe = await transformers.TextClassificationPipeline(modelId, ne
 ## 5. Use the GPU
 
 ```csharp
-var gpu = await TransformersEnv.IsWebGPUFp16Available();
+var gpu = await TransformersEnv.IsWebGPUAvailable();
 await using var pipe = await transformers.TextGenerationPipeline("HuggingFaceTB/SmolLM2-360M-Instruct", new()
 {
     Device = gpu ? Device.WebGPU : Device.Wasm,
-    Dtype = gpu ? Dtype.Q4F16 : Dtype.Q8,
+    Dtype = gpu ? Dtype.Q4 : Dtype.Q8,
 });
 ```
 
