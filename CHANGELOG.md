@@ -2,9 +2,9 @@
 
 All notable changes to SpawnDev.SpawnJS.TransformersJS. The version of the bundled Transformers.js is listed with each release.
 
-## 1.0.0 - not released yet
+## 1.0.0 - 2026-12-23
 
-Bundles Transformers.js 4.3.2. Requires .NET 10 and SpawnDev.SpawnJS 3.
+Bundles Transformers.js 4.3.2. Requires .NET 10 and SpawnDev.SpawnJS 3.0.18.
 
 This library replaces SpawnDev.BlazorJS.TransformersJS, which wrapped Transformers.js 3 with SpawnDev.BlazorJS. It is a new library, and code for the old one needs changes.
 
