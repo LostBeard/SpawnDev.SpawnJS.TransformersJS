@@ -44,8 +44,8 @@
 
     IEnumerable<ObjectDetectionOutput> Visible => objects.Where(x => x.Score >= minimum);
 
-    // Q4 would be 24 MB in place of 103, but it moves boxes and finds the car in the second photo twice
-    protected override string GpuDtype => Dtype.Fp32;
+    // Q4 would be 24 MB in place of 103, but it moves boxes and finds the car in the second photo twice. Fp16 finds nothing
+    protected override Union<string, Dictionary<string, string>> GpuDtype => Dtype.Fp32;
 
     protected override Task<ObjectDetectionPipeline> Load(Transformers transformers) => transformers.ObjectDetectionPipeline(ModelId, ModelOptions);
 

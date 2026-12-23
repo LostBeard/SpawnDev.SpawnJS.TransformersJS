@@ -58,9 +58,16 @@ A GPU without 16 bit floats cannot run `Fp16` and `Q4F16`. Use `Fp32` or `Q4`.
 
 ## The output is nonsense on WebGPU
 
-Random words, noise for a depth map, or no objects found, without an error: models with 16 bit floats can calculate wrong on a GPU that reports support for them. We saw it with `Fp16` and `Q4F16` on an Intel Iris Plus Graphics 640 with a driver from 2018, where `Q4` was correct and as fast. Use `Q4` or `Fp32`. A newer driver may help too.
+Random words or noise for a depth map, without an error: models with 16 bit floats can calculate wrong on a GPU that reports support for them. We saw it with `Fp16` and `Q4F16` on an Intel Iris Plus Graphics 640 with a driver from 2018, where `Q4` was correct and as fast. Use `Q4` or `Fp32`. A newer driver may help too.
 
-A single model can be wrong in every precision: on the same GPU, `Xenova/modnet` cut out the wrong parts of a photo with `Fp32` and `Q4`. Compare a model on WebGPU with its result on `Wasm` before you rely on it.
+A single model can be wrong on every GPU. We saw two, on an Apple GPU too:
+
+| Model | On WebGPU |
+|---|---|
+| `Xenova/modnet` (background removal) | The wrong cutout with every precision. Use `Wasm` |
+| `onnx-community/rfdetr_nano-ONNX` (object detection) | Finds nothing with `Fp16`, and boxes are off with `Q4`. Use `Fp32` |
+
+Compare a model on WebGPU with its result on `Wasm` before you rely on it.
 
 ## A file is not found
 

@@ -254,6 +254,7 @@ The test run publishes the demo as a trimmed Release build, serves it, and runs 
 | `BROWSER_PROFILE` | A folder that keeps downloaded models between runs |
 | `BROWSER_ARGS` | More arguments for the browser. `--use-webgpu-adapter=swiftshader` tests a PC without a graphics card |
 | `DEMO_URL` | Tests a deployed demo at this address in place of a local build |
+| `BROWSERSTACK` | `1` tests `DEMO_URL` in Chrome on a Mac of [BrowserStack](https://www.browserstack.com/). The account comes from `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY`, other systems from `BROWSERSTACK_CAPS` |
 
 To run the demo: `dotnet run --project SpawnDev.SpawnJS.TransformersJS.Demo`.
 

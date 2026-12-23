@@ -41,7 +41,13 @@
 
     const string Sample = """
         await using var pipe = await transformers.AutomaticSpeechRecognitionPipeline(
-            "onnx-community/whisper-tiny_timestamped");
+            "onnx-community/whisper-tiny_timestamped",
+            new()
+            {
+                Device = Device.WebGPU,
+                // the parts of a model can have different precisions
+                Dtype = new Dictionary<string, string> { ["encoder_model"] = Dtype.Fp32, ["decoder_model_merged"] = Dtype.Q4 },
+            });
 
         // a URL, an object URL of a recording, or the samples as Float32Array or float[]
         AutomaticSpeechRecognitionOutput output = await pipe.Call(audioUrl, new()
@@ -62,11 +68,13 @@
     string? microphoneError;
     TranscriptChunk[] words = [];
 
-    protected override Task<AutomaticSpeechRecognitionPipeline> Load(Transformers transformers)
+    protected override Union<string, Dictionary<string, string>> GpuDtype => new Dictionary<string, string>
     {
-        Run.RunsOn = Device.Wasm;
-        return transformers.AutomaticSpeechRecognitionPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
-    }
+        ["encoder_model"] = Dtype.Fp32,
+        ["decoder_model_merged"] = Dtype.Q4,
+    };
+
+    protected override Task<AutomaticSpeechRecognitionPipeline> Load(Transformers transformers) => transformers.AutomaticSpeechRecognitionPipeline(ModelId, ModelOptions);
 
     Task Transcribe() => Execute(async pipe =>
     {

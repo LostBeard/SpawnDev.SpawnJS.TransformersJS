@@ -11,7 +11,7 @@ namespace PlaywrightTestRunner.Browser
         // downloading a model for the first time is part of it
         const int ModelTimeout = 300_000;
 
-        static async Task Demo(string path, string button, Func<IPage, Task> check)
+        static async Task Demo(string path, string button, Func<IPage, Task> check, string? screenshot = null)
         {
             var page = await DemoSite.Context.NewPageAsync();
             var errors = new StringBuilder();
@@ -27,7 +27,7 @@ namespace PlaywrightTestRunner.Browser
                 Assert.That(await finished.GetAttributeAsync("data-state"), Is.EqualTo("done"), $"{await finished.InnerTextAsync()}\n{errors}");
                 await check(page);
                 Assert.That(await page.Locator("#blazor-error-ui").IsVisibleAsync(), Is.False, $"unhandled error\n{errors}");
-                if (Settings.Screenshots != null) await page.ScreenshotAsync(new() { Path = Path.Combine(Settings.Screenshots, path + ".png") });
+                if (Settings.Screenshots != null) await page.ScreenshotAsync(new() { Path = Path.Combine(Settings.Screenshots, (screenshot ?? path) + ".png") });
             }
             finally
             {
@@ -61,20 +61,33 @@ namespace PlaywrightTestRunner.Browser
         public Task Translation() => Demo("translation", "Translate", async page => Assert.That(await FirstText(page, ".output"), Does.Contain("biblioth\u00e8que").IgnoreCase));
 
         [Test]
-        public Task SpeechToText() => Demo("speech-to-text", "Transcribe", async page =>
+        public Task SpeechToText() => Demo("speech-to-text", "Transcribe", CheckTranscript);
+
+        static async Task CheckTranscript(IPage page)
         {
             Assert.That(await FirstText(page, ".transcript"), Does.Contain("what your country can do for you").IgnoreCase);
             Assert.That(await page.Locator(".transcript button").CountAsync(), Is.GreaterThan(15), "words");
-        });
+        }
 
         [Test]
-        public Task TextToSpeech() => Demo("text-to-speech", "Speak", async page =>
+        public Task TextToSpeech() => Demo("text-to-speech", "Speak", CheckSpeech);
+
+        static async Task CheckSpeech(IPage page)
         {
             var audio = page.Locator("audio");
             Assert.That(await audio.GetAttributeAsync("src"), Does.StartWith("blob:"));
             var seconds = await audio.EvaluateAsync<double>("a => a.readyState > 0 ? a.duration : new Promise(done => a.addEventListener('loadedmetadata', () => done(a.duration)))");
             Assert.That(seconds, Is.InRange(2, 10));
-        });
+            // the loudness of speech: silence is near 0, noise is far above
+            var loudness = await audio.EvaluateAsync<double>("""
+                async a => {
+                    const context = new OfflineAudioContext(1, 1, 16000);
+                    const samples = (await context.decodeAudioData(await (await fetch(a.src)).arrayBuffer())).getChannelData(0);
+                    return Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
+                }
+                """);
+            Assert.That(loudness, Is.InRange(0.02, 0.3), "loudness");
+        }
 
         [Test]
         public Task ObjectDetection() => Demo("object-detection", "Find objects", CheckObjects);
@@ -147,9 +160,11 @@ namespace PlaywrightTestRunner.Browser
         [TestCase("object-detection", "Find objects")]
         [TestCase("segmentation", "Find clothes")]
         [TestCase("depth", "Estimate the depth")]
+        [TestCase("speech-to-text", "Transcribe")]
+        [TestCase("text-to-speech", "Speak")]
         public Task SwitchDevice(string path, string button) => Demo(path, button, async page =>
         {
-            Func<IPage, Task> check = path switch { "object-detection" => CheckObjects, "segmentation" => CheckClothes, _ => CheckDepth };
+            Func<IPage, Task> check = path switch { "object-detection" => CheckObjects, "segmentation" => CheckClothes, "depth" => CheckDepth, "speech-to-text" => CheckTranscript, _ => CheckSpeech };
             await check(page);
             var device = page.Locator("#device");
             if (await device.CountAsync() == 0)
@@ -158,10 +173,10 @@ namespace PlaywrightTestRunner.Browser
                 await Assertions.Expect(page.Locator(".facts")).ToContainTextAsync("CPU (WebAssembly)");
                 return;
             }
-            var first = await device.InputValueAsync();
-            var other = first == "webgpu" ? "wasm" : "webgpu";
+            Assert.That(await device.InputValueAsync(), Is.EqualTo("webgpu"), "a page starts on the GPU");
+            const string other = "wasm";
             var status = page.Locator(".status");
-            TestContext.Progress.WriteLine($"{path} on {first}: {await status.InnerTextAsync()}");
+            TestContext.Progress.WriteLine($"{path} on webgpu: {await status.InnerTextAsync()}");
             await device.SelectOptionAsync(other);
             await Assertions.Expect(status).ToHaveAttributeAsync("data-state", "idle");
             await page.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).ClickAsync();
@@ -170,7 +185,7 @@ namespace PlaywrightTestRunner.Browser
             TestContext.Progress.WriteLine($"{path} on {other}: {await status.InnerTextAsync()}");
             Assert.That(await device.InputValueAsync(), Is.EqualTo(other));
             await check(page);
-        });
+        }, path + "-cpu");
 
         // An ad blocker stops a download: the page names the address, and works after the visitor allowed it
         [TestCase("https://huggingface.co/**", "could not reach huggingface.co.", false)]

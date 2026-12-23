@@ -31,8 +31,8 @@
     string photo = SamplePhoto.Portrait.Url;
     string? cutout;
 
-    // Only on the CPU: with WebGPU the cutout is wrong, 12 to 24 % away from the full model on the CPU (Q8 on the CPU: 3 %).
-    // Seen with Fp32 and Q4 on an Intel Iris Plus Graphics 640.
+    // Only on the CPU: with WebGPU the cutout is wrong, 24 % away from the full model on the CPU (Q8 on the CPU: 3 %). It is the same on an
+    // Intel and an Apple GPU, with every precision. Seen with Transformers.js 4.3.2.
     protected override Task<BackgroundRemovalPipeline> Load(Transformers transformers)
     {
         Run.RunsOn = Device.Wasm;

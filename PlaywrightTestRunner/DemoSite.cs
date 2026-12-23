@@ -19,6 +19,7 @@ namespace PlaywrightTestRunner.Browser
         static IPlaywright? _playwright;
         static IBrowser? _browser;
         static IBrowserContext? _context;
+        static readonly CancellationTokenSource _stop = new();
 
         /// <summary>The address of the demo app.</summary>
         public static string BaseUrl { get; } = Settings.DemoUrl ?? $"http://localhost:{Settings.Port}/";
@@ -41,6 +42,7 @@ namespace PlaywrightTestRunner.Browser
         [OneTimeTearDown]
         public async Task Stop()
         {
+            _stop.Cancel();
             if (_context != null) await _context.CloseAsync();
             if (_browser != null) await _browser.CloseAsync();
             _playwright?.Dispose();
@@ -92,6 +94,14 @@ namespace PlaywrightTestRunner.Browser
 
         static async Task StartBrowser()
         {
+            if (Settings.BrowserStack)
+            {
+                _playwright = await Playwright.CreateAsync();
+                _browser = await BrowserStack.Connect(_playwright);
+                _context = await _browser.NewContextAsync();
+                _ = BrowserStack.KeepAlive(_context, _stop.Token);
+                return;
+            }
             if (Settings.BrowserChannel == null)
             {
                 var exitCode = Microsoft.Playwright.Program.Main(["install", "chromium"]);

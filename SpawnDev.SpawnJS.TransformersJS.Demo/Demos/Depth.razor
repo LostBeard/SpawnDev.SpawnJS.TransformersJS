@@ -26,7 +26,9 @@
     const string ModelId = "onnx-community/depth-anything-v2-small";
 
     const string Sample = """
-        await using var pipe = await transformers.DepthEstimationPipeline("onnx-community/depth-anything-v2-small");
+        await using var pipe = await transformers.DepthEstimationPipeline(
+            "onnx-community/depth-anything-v2-small",
+            new() { Device = Device.WebGPU, Dtype = Dtype.Q4 });
 
         using DepthEstimationOutput output = await pipe.Call(photoUrl);
 
@@ -43,10 +45,8 @@
     string? depth;
     int split = 50;
 
-    protected override string GpuDtype => Dtype.Q4;
-
-    // The CPU needed 5.5 seconds and an integrated GPU 13.8 (Intel Iris Plus Graphics 640). A graphics card can be the better choice.
-    protected override bool StartOnGpu => false;
+    // Fp32 would be 94 MB in place of 26, and is not faster
+    protected override Union<string, Dictionary<string, string>> GpuDtype => Dtype.Q4;
 
     protected override Task<DepthEstimationPipeline> Load(Transformers transformers) => transformers.DepthEstimationPipeline(ModelId, ModelOptions);
 

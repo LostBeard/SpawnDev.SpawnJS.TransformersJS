@@ -24,7 +24,9 @@
     const string ModelId = "Xenova/segformer_b0_clothes";
 
     const string Sample = """
-        await using var pipe = await transformers.ImageSegmentationPipeline("Xenova/segformer_b0_clothes");
+        await using var pipe = await transformers.ImageSegmentationPipeline(
+            "Xenova/segformer_b0_clothes",
+            new() { Device = Device.WebGPU });
 
         foreach (ImageSegmentationOutput segment in await pipe.Call(photoUrl))
         {
@@ -49,10 +51,7 @@
     ImageSegmentationOutput[] segments = [];
     readonly HashSet<ImageSegmentationOutput> hidden = [];
 
-    protected override string GpuDtype => Dtype.Fp32;
-
-    // The CPU needed 3.3 seconds and an integrated GPU 5.2 (Intel Iris Plus Graphics 640). A graphics card can be the better choice.
-    protected override bool StartOnGpu => false;
+    protected override Union<string, Dictionary<string, string>> GpuDtype => Dtype.Fp32;
 
     protected override Task<ImageSegmentationPipeline> Load(Transformers transformers) => transformers.ImageSegmentationPipeline(ModelId, ModelOptions);
 

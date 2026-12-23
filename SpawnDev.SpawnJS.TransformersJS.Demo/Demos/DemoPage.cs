@@ -26,11 +26,11 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.Demos
         /// </summary>
         protected virtual bool UseWorker => true;
 
-        /// <summary>The precision of the model on the GPU. With it, the page lets the visitor choose between CPU and GPU.</summary>
-        protected virtual string? GpuDtype => null;
-
-        /// <summary>Whether a page with that choice starts on the GPU.</summary>
-        protected virtual bool StartOnGpu => true;
+        /// <summary>
+        /// The precision of the model on the GPU. With it, the page starts on the GPU if there is one, and the visitor can choose the CPU.
+        /// Depth estimation took 0.17 seconds on an Apple GPU and 3.7 on its CPU. An old integrated GPU can be slower than the CPU.
+        /// </summary>
+        protected virtual Union<string, Dictionary<string, string>>? GpuDtype => null;
 
         /// <summary>How a page with that choice loads its model.</summary>
         protected PretrainedModelOptions ModelOptions => new()
@@ -54,10 +54,10 @@ namespace SpawnDev.SpawnJS.TransformersJS.Demo.Demos
 
         async Task ChooseDevice()
         {
-            if (GpuDtype == null) return;
+            if (GpuDtype is null) return;
             Run.RunsOn = Device.Wasm;
             if (!await TransformersEnv.IsWebGPUAvailable()) return;
-            if (StartOnGpu) Run.RunsOn = Device.WebGPU;
+            Run.RunsOn = Device.WebGPU;
             Run.SwitchDevice = SwitchDevice;
         }
 

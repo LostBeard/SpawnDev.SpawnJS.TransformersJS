@@ -25,6 +25,15 @@ namespace PlaywrightTestRunner
         /// <summary>BROWSER_ARGS: more arguments for the browser, with spaces between. <c>--use-webgpu-adapter=swiftshader</c> tests a PC without a graphics card.</summary>
         public static string[] BrowserArgs { get; } = Get("BROWSER_ARGS")?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
 
+        /// <summary>
+        /// BROWSERSTACK=1: use a browser of BrowserStack, by default Chrome on a Mac with Apple Silicon. It needs DEMO_URL, and the
+        /// account in BROWSERSTACK_USERNAME and BROWSERSTACK_ACCESS_KEY.
+        /// </summary>
+        public static bool BrowserStack { get; } = Get("BROWSERSTACK") == "1";
+
+        /// <summary>BROWSERSTACK_CAPS: JSON with other capabilities, such as <c>{"os":"Windows","os_version":"11"}</c>.</summary>
+        public static string? BrowserStackCaps { get; } = Get("BROWSERSTACK_CAPS");
+
         /// <summary>HEADED=1: show the browser.</summary>
         public static bool Headed { get; } = Get("HEADED") == "1";
 

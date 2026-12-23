@@ -20,7 +20,7 @@
     const string ModelId = "Xenova/mms-tts-eng";
 
     const string Sample = """
-        await using var pipe = await transformers.TextToAudioPipeline("Xenova/mms-tts-eng");
+        await using var pipe = await transformers.TextToAudioPipeline("Xenova/mms-tts-eng", new() { Device = Device.WebGPU });
 
         using RawAudio audio = await pipe.Call("Hello from dot net.");
         string url = audio.ToObjectURL();   // for <audio src="@url">
@@ -29,11 +29,10 @@
     string text = "Hello! This voice was made in your browser, without a server.";
     string? audioUrl;
 
-    protected override Task<TextToAudioPipeline> Load(Transformers transformers)
-    {
-        Run.RunsOn = Device.Wasm;
-        return transformers.TextToAudioPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
-    }
+    // Fp16 does not load
+    protected override Union<string, Dictionary<string, string>> GpuDtype => Dtype.Fp32;
+
+    protected override Task<TextToAudioPipeline> Load(Transformers transformers) => transformers.TextToAudioPipeline(ModelId, ModelOptions);
 
     Task Speak() => Execute(async pipe =>
     {
