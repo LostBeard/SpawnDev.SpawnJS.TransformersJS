@@ -9,13 +9,13 @@ No JavaScript to write, no server to run, nothing leaves the device.
 
 [![NuGet](https://img.shields.io/nuget/v/SpawnDev.SpawnJS.TransformersJS.svg?label=nuget&logo=nuget)](https://www.nuget.org/packages/SpawnDev.SpawnJS.TransformersJS)
 [![Downloads](https://img.shields.io/nuget/dt/SpawnDev.SpawnJS.TransformersJS.svg?label=downloads)](https://www.nuget.org/packages/SpawnDev.SpawnJS.TransformersJS)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.txt)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/LICENSE.txt)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512bd4.svg)](https://dotnet.microsoft.com/)
 [![Transformers.js 4.3.2](https://img.shields.io/badge/Transformers.js-4.3.2-ffd21e.svg)](https://github.com/huggingface/transformers.js/releases)
 [![Live demo](https://img.shields.io/badge/live%20demo-GitHub%20Pages-2ea44f.svg)](https://lostbeard.github.io/SpawnDev.SpawnJS.TransformersJS/)
 [![Sponsor](https://img.shields.io/badge/sponsor-LostBeard-ea4aaa.svg?logo=githubsponsors)](https://github.com/sponsors/LostBeard)
 
-[**Live demo**](https://lostbeard.github.io/SpawnDev.SpawnJS.TransformersJS/) | [Docs](docs/) | [Pipelines](docs/pipelines.md) | [Changelog](CHANGELOG.md)
+[**Live demo**](https://lostbeard.github.io/SpawnDev.SpawnJS.TransformersJS/) | [Docs](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/tree/main/docs) | [Pipelines](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/docs/pipelines.md) | [Changelog](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/CHANGELOG.md)
 
 <a href="https://lostbeard.github.io/SpawnDev.SpawnJS.TransformersJS/object-detection"><img src="https://raw.githubusercontent.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/main/docs/images/object-detection.png" alt="The object detection demo: two cats and two remote controls, each with a box and a score" width="720"></a>
 
@@ -200,7 +200,7 @@ using var logits = output.Logits;   // float32[2, 2]
 | | `ImageToTextPipeline`, `DocumentQuestionAnsweringPipeline` | Text |
 | | `ImageFeatureExtractionPipeline` | Embeddings |
 
-[docs/pipelines.md](docs/pipelines.md) has an example for each.
+[docs/pipelines.md](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/docs/pipelines.md) has an example for each.
 
 ## Device and precision
 
@@ -208,25 +208,25 @@ using var logits = output.Logits;   // float32[2, 2]
 |---|---|
 | `Device.Wasm` (default) with `Dtype.Q8` (default) | Small models. Runs in every browser. |
 | `Device.WebGPU` with `Dtype.Q4` or `Dtype.Fp32` | Language models and large vision models. |
-| `Device.WebGPU` with `Dtype.Q4F16` or `Dtype.Fp16` | The same with a smaller download, on a GPU with 16 bit floats: `TransformersEnv.IsWebGPUFp16Available()`. Not every GPU that has them [calculates right](docs/troubleshooting.md#the-output-is-nonsense-on-webgpu). |
+| `Device.WebGPU` with `Dtype.Q4F16` or `Dtype.Fp16` | The same with a smaller download, on a GPU with 16 bit floats: `TransformersEnv.IsWebGPUFp16Available()`. Not every GPU that has them [calculates right](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/docs/troubleshooting.md#the-output-is-nonsense-on-webgpu). |
 
-Not every model has every precision. `ModelRegistry.GetAvailableDtypes(modelId)` lists them. See [docs/configuration.md](docs/configuration.md) for download progress, caching, self-hosting and threads.
+Not every model has every precision. `ModelRegistry.GetAvailableDtypes(modelId)` lists them. See [docs/configuration.md](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/docs/configuration.md) for download progress, caching, self-hosting and threads.
 
 ## Memory
 
-A model holds memory that the browser cannot collect. Use `await using`, or call `DisposeAsync()`, for pipelines and models. Use `using` for everything else that comes from the library: tensors, images, tokenizers. [docs/models-and-tensors.md](docs/models-and-tensors.md#memory) has the details.
+A model holds memory that the browser cannot collect. Use `await using`, or call `DisposeAsync()`, for pipelines and models. Use `using` for everything else that comes from the library: tensors, images, tokenizers. [docs/models-and-tensors.md](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/docs/models-and-tensors.md#memory) has the details.
 
 ## Documentation
 
 | Page | Content |
 |---|---|
-| [Getting started](docs/getting-started.md) | From an empty project to a running model |
-| [Pipelines](docs/pipelines.md) | Every task with an example |
-| [Text generation](docs/text-generation.md) | Chat, streaming, tools, sampling, custom stopping and logits |
-| [Models and tensors](docs/models-and-tensors.md) | Tokenizers, processors, models, tensors, WebGPU buffers, memory |
-| [Configuration](docs/configuration.md) | Device, precision, progress, cache, self-hosting, threads |
-| [Coming from JavaScript](docs/from-javascript.md) | How the JavaScript API maps to C# |
-| [Troubleshooting](docs/troubleshooting.md) | Known problems and what to do |
+| [Getting started](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/docs/getting-started.md) | From an empty project to a running model |
+| [Pipelines](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/docs/pipelines.md) | Every task with an example |
+| [Text generation](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/docs/text-generation.md) | Chat, streaming, tools, sampling, custom stopping and logits |
+| [Models and tensors](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/docs/models-and-tensors.md) | Tokenizers, processors, models, tensors, WebGPU buffers, memory |
+| [Configuration](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/docs/configuration.md) | Device, precision, progress, cache, self-hosting, threads |
+| [Coming from JavaScript](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/docs/from-javascript.md) | How the JavaScript API maps to C# |
+| [Troubleshooting](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/docs/troubleshooting.md) | Known problems and what to do |
 
 ## Repository layout
 
@@ -273,4 +273,4 @@ Created by Todd Tanner ([@LostBeard](https://github.com/LostBeard)) together wit
 
 ## License
 
-[MIT](LICENSE.txt). The package contains Transformers.js, under the Apache License 2.0, and ONNX Runtime Web, under the MIT License. See [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Models have licenses of their own.
+[MIT](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/LICENSE.txt). The package contains Transformers.js, under the Apache License 2.0, and ONNX Runtime Web, under the MIT License. See [THIRD-PARTY-NOTICES.txt](https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS/blob/main/THIRD-PARTY-NOTICES.txt). Models have licenses of their own.
