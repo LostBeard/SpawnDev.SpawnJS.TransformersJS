@@ -1,0 +1,49 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Navigation
+
+<a class="skip" href="@($"{Navigation.Uri.Split('#')[0]}#main")">Skip to the content</a>
+<aside class="sidebar @(open ? "open" : "")">
+    <div class="brand">
+        <a href="">
+            <img src="icon-128.png" alt="" width="32" height="32" />
+            <span><strong>TransformersJS</strong><small>SpawnDev.SpawnJS</small></span>
+        </a>
+        <button type="button" class="secondary menu" aria-expanded="@(open ? "true" : "false")" @onclick="() => open = !open">Menu</button>
+    </div>
+    <nav aria-label="Demos">
+        @foreach (var group in DemoCatalog.All.GroupBy(x => x.Group))
+        {
+            <h2>@group.Key</h2>
+            <ul>
+                @foreach (var demo in group)
+                {
+                    <li><NavLink href="@demo.Path">@demo.Title</NavLink></li>
+                }
+            </ul>
+        }
+        <h2>Project</h2>
+        <ul>
+            <li><NavLink href="tests">Unit tests</NavLink></li>
+            <li><a href="https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS">GitHub</a></li>
+            <li><a href="https://www.nuget.org/packages/SpawnDev.SpawnJS.TransformersJS">NuGet</a></li>
+        </ul>
+    </nav>
+</aside>
+<main id="main">
+    @Body
+</main>
+
+@code {
+    bool open;
+
+    protected override void OnInitialized() => Navigation.LocationChanged += CloseMenu;
+
+    void CloseMenu(object? sender, LocationChangedEventArgs e)
+    {
+        open = false;
+        StateHasChanged();
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= CloseMenu;
+}

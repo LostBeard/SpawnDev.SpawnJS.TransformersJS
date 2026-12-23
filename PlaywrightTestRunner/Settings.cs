@@ -1,0 +1,45 @@
+using System.Reflection;
+
+namespace PlaywrightTestRunner
+{
+    /// <summary>
+    /// Settings of a test run, from environment variables. All are optional.
+    /// </summary>
+    static class Settings
+    {
+        /// <summary>The folder that contains the solution.</summary>
+        public static string RepositoryRoot { get; } = typeof(Settings).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(x => x.Key == "RepositoryRoot").Value!;
+
+        /// <summary>DEMO_WWWROOT: an already published wwwroot folder to test. Default: publish the demo first, so that a run never tests an old build.</summary>
+        public static string? DemoWwwRoot { get; } = Get("DEMO_WWWROOT");
+
+        /// <summary>BROWSER_CHANNEL: an installed browser, <c>chrome</c> or <c>msedge</c>. Default: the Chromium of Playwright.</summary>
+        public static string? BrowserChannel { get; } = Get("BROWSER_CHANNEL");
+
+        /// <summary>BROWSER_PROFILE: a folder for the browser profile, which keeps downloaded models between runs. Default: a new profile each time.</summary>
+        public static string? BrowserProfile { get; } = Get("BROWSER_PROFILE");
+
+        /// <summary>HEADED=1: show the browser.</summary>
+        public static bool Headed { get; } = Get("HEADED") == "1";
+
+        /// <summary>
+        /// TEST_PAGES: how many pages run tests at the same time. Default: half the processors, because ONNX Runtime uses two or more
+        /// threads for each page. More pages than that make every test slower.
+        /// </summary>
+        public static int TestPages { get; } = Get("TEST_PAGES") is { } pages ? int.Parse(pages) : Math.Max(1, Environment.ProcessorCount / 2);
+
+        /// <summary>TEST_FILTER: a regular expression for the names (<c>Class.Method</c>) of the browser tests to run. Default: all.</summary>
+        public static string? TestFilter { get; } = Get("TEST_FILTER");
+
+        /// <summary>TEST_RESULTS: a file to write the results of the browser tests to, as JSON.</summary>
+        public static string? TestResults { get; } = Get("TEST_RESULTS");
+
+        /// <summary>SCREENSHOTS: a folder to save a picture of every demo page to.</summary>
+        public static string? Screenshots { get; } = Get("SCREENSHOTS");
+
+        /// <summary>The port of the web server. Fixed, because the browser keeps downloaded models for each address.</summary>
+        public const int Port = 32317;
+
+        static string? Get(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value : null;
+    }
+}

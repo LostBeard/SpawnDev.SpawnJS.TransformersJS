@@ -1,0 +1,60 @@
+@page "/translation"
+@using System.Text.RegularExpressions
+@inherits DemoPage<TranslationPipeline>
+
+<DemoShell Path="translation" Model="@ModelId" Run="Run" Code="@Sample">
+    <form @onsubmit="Translate">
+        <label class="field">
+            <span>English</span>
+            <textarea rows="3" @bind="text" @bind:event="oninput"></textarea>
+        </label>
+        <div class="row">
+            <select aria-label="Language" disabled="@Run.Busy" value="@language" @onchange="ChangeLanguage">
+                <option value="fr">French</option>
+                <option value="de">German</option>
+                <option value="es">Spanish</option>
+            </select>
+            <button type="submit" disabled="@(Run.Busy || string.IsNullOrWhiteSpace(text))">Translate</button>
+        </div>
+    </form>
+    @if (translation != null)
+    {
+        <p class="output" lang="@language">@translation</p>
+    }
+</DemoShell>
+
+@code {
+    const string Sample = """
+        await using var pipe = await transformers.TranslationPipeline("Xenova/opus-mt-en-fr");
+
+        TranslationOutput[] output = await pipe.Call("The library opens at nine.");
+        string french = output[0].TranslationText;
+        """;
+
+    string text = "The library opens at nine. Bring your card if you want to borrow a book.";
+    string language = "fr";
+    string? translation;
+
+    string ModelId => $"Xenova/opus-mt-en-{language}";
+
+    protected override Task<TranslationPipeline> Load(Transformers transformers)
+    {
+        Run.RunsOn = Device.Wasm;
+        return transformers.TranslationPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
+    }
+
+    // each language has a model of its own
+    async Task ChangeLanguage(ChangeEventArgs e)
+    {
+        language = (string)e.Value!;
+        translation = null;
+        await Unload();
+    }
+
+    Task Translate() => Execute(async pipe =>
+    {
+        // the model is made for one sentence at a time
+        var sentences = Regex.Split(text.Trim(), @"(?<=[.!?])\s+");
+        translation = string.Join(" ", (await pipe.Call(sentences)).Select(x => x.TranslationText));
+    });
+}

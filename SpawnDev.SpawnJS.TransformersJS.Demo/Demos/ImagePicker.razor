@@ -1,0 +1,44 @@
+@* Sample photos and a file button. The file stays in the browser: only its object URL reaches .NET. *@
+@implements IDisposable
+
+<div class="picker">
+    @foreach (var sample in Samples)
+    {
+        <button type="button" class="thumb" aria-pressed="@(Url == sample.Url ? "true" : "false")" title="@sample.Name" disabled="@Disabled" @onclick="() => Pick(sample.Url)">
+            <img src="@sample.Url" alt="@sample.Name" crossorigin="anonymous" />
+        </button>
+    }
+    <label class="button secondary">
+        Choose a photo
+        <input type="file" accept="image/*" disabled="@Disabled" @ref="input" @onchange="FileChosen" />
+    </label>
+</div>
+
+@code {
+    ElementRef<HTMLInputElement> input;
+    string? objectUrl;
+
+    [Parameter, EditorRequired] public SamplePhoto[] Samples { get; set; } = [];
+    [Parameter] public string Url { get; set; } = "";
+    [Parameter] public EventCallback<string> UrlChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    async Task FileChosen()
+    {
+        using var element = input.Get();
+        using var files = element?.Files;
+        using var file = files?.FirstOrDefault();
+        if (file == null) return;
+        var previous = objectUrl;
+        objectUrl = URL.CreateObjectURL(file);
+        await UrlChanged.InvokeAsync(objectUrl);
+        if (previous != null) URL.RevokeObjectURL(previous);
+    }
+
+    Task Pick(string url) => UrlChanged.InvokeAsync(url);
+
+    public void Dispose()
+    {
+        if (objectUrl != null) URL.RevokeObjectURL(objectUrl);
+    }
+}

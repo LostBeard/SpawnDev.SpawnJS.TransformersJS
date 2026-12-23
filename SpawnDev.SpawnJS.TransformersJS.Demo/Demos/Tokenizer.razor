@@ -1,0 +1,61 @@
+@page "/tokenizer"
+@inherits DemoPage<PreTrainedTokenizer>
+
+<DemoShell Path="tokenizer" Model="@modelId" Run="Run" Code="@Sample">
+    <label class="field">
+        <span>Text</span>
+        <textarea rows="4" @bind="text" @bind:event="oninput" @bind:after="Split"></textarea>
+    </label>
+    <div class="row">
+        <select aria-label="Tokenizer" disabled="@Run.Busy" value="@modelId" @onchange="ChangeModel">
+            <option value="HuggingFaceTB/SmolLM2-360M-Instruct">SmolLM2</option>
+            <option value="Xenova/bert-base-uncased">BERT</option>
+            <option value="Xenova/gpt-4o">GPT-4o</option>
+        </select>
+        <button type="button" disabled="@Run.Busy" @onclick="Split">Split</button>
+    </div>
+    @if (tokens.Length > 0)
+    {
+        <p class="count"><strong>@tokens.Length</strong> tokens, @text.Length characters</p>
+        <p class="tokens">
+            @foreach (var token in tokens)
+            {
+                <span class="token" title="Token @token.Id">@token.Text<small>@token.Id</small></span>
+            }
+        </p>
+    }
+</DemoShell>
+
+@code {
+    const string Sample = """
+        using var tokenizer = await AutoTokenizer.FromPretrained("HuggingFaceTB/SmolLM2-360M-Instruct");
+
+        int[] ids = tokenizer.Encode("Hello world!");
+        string text = tokenizer.Decode(ids, skipSpecialTokens: true);
+
+        // tensors for a model, padded to the longest text
+        using BatchEncoding inputs = tokenizer.Call(["Hello world!", "Hi"], new() { Padding = true });
+        """;
+
+    record Token(int Id, string Text);
+
+    string modelId = "HuggingFaceTB/SmolLM2-360M-Instruct";
+    string text = "Tokenizers split text into pieces: common words stay whole, uncommonly long ones do not.";
+    Token[] tokens = [];
+
+    protected override Task<PreTrainedTokenizer> Load(Transformers transformers) => AutoTokenizer.FromPretrained(modelId, new() { OnProgress = Run.OnProgress });
+
+    async Task ChangeModel(ChangeEventArgs e)
+    {
+        modelId = (string)e.Value!;
+        tokens = [];
+        await Unload();
+        await Split();
+    }
+
+    Task Split() => Execute(tokenizer =>
+    {
+        tokens = tokenizer.Encode(text, addSpecialTokens: false).Select(id => new Token(id, tokenizer.Decode([id]))).ToArray();
+        return Task.CompletedTask;
+    });
+}

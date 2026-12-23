@@ -1,0 +1,15 @@
+@* Labels with their scores. *@
+<ol class="scores">
+    @foreach (var item in Items)
+    {
+        <li>
+            <span class="score-label">@item.Label</span>
+            <span class="score-value">@item.Score.ToString("P1")</span>
+            <span class="score-bar"><span style="width:@((item.Score * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span></span>
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<ClassificationOutput> Items { get; set; } = [];
+}

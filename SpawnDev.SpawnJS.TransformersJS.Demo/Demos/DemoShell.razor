@@ -1,0 +1,58 @@
+@* The frame of every demo page: what it is, the demo, its state, and its code. *@
+<PageTitle>@Info.Title - SpawnDev.SpawnJS.TransformersJS</PageTitle>
+
+<header class="demo-head">
+    <h1>@Info.Title</h1>
+    <p class="lead">@Info.Summary</p>
+    <dl class="facts">
+        <div><dt>Task</dt><dd><code>@Info.Task</code></dd></div>
+        <div><dt>Model</dt><dd><a href="@($"https://huggingface.co/{Model}")" target="_blank" rel="noopener">@Model</a></dd></div>
+        <div><dt>Download</dt><dd>@Info.Download, once</dd></div>
+        @if (Run.RunsOn != null)
+        {
+            <div><dt>Runs on</dt><dd>@(Run.RunsOn == Device.WebGPU ? "GPU (WebGPU)" : "CPU (WebAssembly)")</dd></div>
+        }
+    </dl>
+</header>
+
+<section class="demo-body" aria-label="Demo">
+    @ChildContent
+</section>
+
+<div class="status status-@Run.State.ToString().ToLowerInvariant()" role="status" data-state="@Run.State.ToString().ToLowerInvariant()">
+    @switch (Run.State)
+    {
+        case DemoState.Loading:
+            <span>@(Run.Total > 0 ? $"Loading the model: {Run.Loaded / 1048576:0} of {Run.Total / 1048576:0} MB" : "Loading the model")</span>
+            <progress max="1" value="@(Run.Total > 0 ? (Run.Loaded / Run.Total).ToString(System.Globalization.CultureInfo.InvariantCulture) : null)"></progress>
+            break;
+        case DemoState.Running:
+            <span>Running</span>
+            <progress></progress>
+            break;
+        case DemoState.Done:
+            <span>Finished in @(Run.RunTime.TotalSeconds < 1 ? $"{Run.RunTime.TotalMilliseconds:0} ms" : $"{Run.RunTime.TotalSeconds:0.0} s")</span>
+            break;
+        case DemoState.Failed:
+            <span>That did not work: @Run.Error</span>
+            break;
+        default:
+            <span>The model runs in this browser. Nothing you enter leaves your device.</span>
+            break;
+    }
+</div>
+
+<section class="code">
+    <h2>The code</h2>
+    <pre><code>@Code.Trim()</code></pre>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+    [Parameter, EditorRequired] public string Model { get; set; } = "";
+    [Parameter, EditorRequired] public DemoRun Run { get; set; } = default!;
+    [Parameter, EditorRequired] public string Code { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    DemoInfo Info => DemoCatalog.Get(Path);
+}

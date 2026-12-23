@@ -1,0 +1,64 @@
+@page "/semantic-search"
+@inherits DemoPage<FeatureExtractionPipeline>
+
+<DemoShell Path="semantic-search" Model="@ModelId" Run="Run" Code="@Sample">
+    <form @onsubmit="Search">
+        <label class="field">
+            <span>Search for</span>
+            <input type="text" @bind="query" @bind:event="oninput" />
+        </label>
+        <label class="field">
+            <span>In these sentences, one per line</span>
+            <textarea rows="7" @bind="sentences" @bind:event="oninput"></textarea>
+        </label>
+        <button type="submit" disabled="@(Run.Busy || string.IsNullOrWhiteSpace(query) || string.IsNullOrWhiteSpace(sentences))">Search</button>
+    </form>
+    @if (results.Length > 0)
+    {
+        <ScoreBars Items="results" />
+    }
+</DemoShell>
+
+@code {
+    const string ModelId = "Xenova/all-MiniLM-L6-v2";
+
+    const string Sample = """
+        await using var pipe = await transformers.FeatureExtractionPipeline("Xenova/all-MiniLM-L6-v2");
+
+        using Tensor output = await pipe.Call([query, .. sentences], new() { Pooling = Pooling.Mean, Normalize = true });
+        float[][] vectors = output.ToRows<float>();
+
+        // the vectors have length 1, so the dot product is the cosine similarity
+        var best = sentences
+            .Select((text, i) => (text, score: Transformers.Dot(vectors[0], vectors[i + 1])))
+            .MaxBy(x => x.score);
+        """;
+
+    string query = "How do I get my money back?";
+    string sentences = """
+        You can return any item within 30 days for a full refund.
+        Our store opens at nine in the morning.
+        Shipping to Europe takes about a week.
+        Batteries are not included with the flashlight.
+        Contact support if your parcel arrives damaged.
+        We plant a tree for every order.
+        """;
+    ClassificationOutput[] results = [];
+
+    protected override Task<FeatureExtractionPipeline> Load(Transformers transformers)
+    {
+        Run.RunsOn = Device.Wasm;
+        return transformers.FeatureExtractionPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
+    }
+
+    Task Search() => Execute(async pipe =>
+    {
+        var lines = sentences.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        using var output = await pipe.Call([query, .. lines], new() { Pooling = Pooling.Mean, Normalize = true });
+        var vectors = output.ToRows<float>();
+        results = lines
+            .Select((text, i) => new ClassificationOutput { Label = text, Score = Math.Max(0, Transformers.Dot(vectors[0], vectors[i + 1])) })
+            .OrderByDescending(x => x.Score)
+            .ToArray();
+    });
+}

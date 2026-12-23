@@ -1,0 +1,65 @@
+@page "/background-removal"
+@inherits DemoPage<BackgroundRemovalPipeline>
+
+<DemoShell Path="background-removal" Model="@ModelId" Run="Run" Code="@Sample">
+    <ImagePicker Samples="@photos" Url="@photo" UrlChanged="Choose" Disabled="@Run.Busy" />
+    <figure class="stage @(cutout == null ? "" : "checkered")">
+        <img src="@(cutout ?? photo)" alt="@(cutout == null ? "The photo" : "The person without the background")" crossorigin="anonymous" />
+    </figure>
+    <div class="row">
+        <button type="button" disabled="@Run.Busy" @onclick="Remove">Remove the background</button>
+        @if (cutout != null)
+        {
+            <a class="button secondary" href="@cutout" download="cutout.png">Save as PNG</a>
+        }
+    </div>
+</DemoShell>
+
+@code {
+    const string ModelId = "Xenova/modnet";
+
+    const string Sample = """
+        await using var pipe = await transformers.BackgroundRemovalPipeline("Xenova/modnet");
+
+        using RawImage cutout = await pipe.Call(photoUrl);   // RGBA, the background is transparent
+        using Blob png = await cutout.ToBlob("image/png");
+        string url = URL.CreateObjectURL(png);
+        """;
+
+    static readonly SamplePhoto[] photos = [SamplePhoto.Portrait, SamplePhoto.Street];
+
+    string photo = SamplePhoto.Portrait.Url;
+    string? cutout;
+
+    protected override Task<BackgroundRemovalPipeline> Load(Transformers transformers)
+    {
+        Run.RunsOn = Device.Wasm;
+        return transformers.BackgroundRemovalPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
+    }
+
+    void Choose(string url)
+    {
+        photo = url;
+        Clear();
+    }
+
+    Task Remove() => Execute(async pipe =>
+    {
+        using var output = await pipe.Call(photo);
+        using var png = await output.ToBlob();
+        Clear();
+        cutout = URL.CreateObjectURL(png);
+    });
+
+    void Clear()
+    {
+        if (cutout != null) URL.RevokeObjectURL(cutout);
+        cutout = null;
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        Clear();
+        return base.DisposeAsync();
+    }
+}

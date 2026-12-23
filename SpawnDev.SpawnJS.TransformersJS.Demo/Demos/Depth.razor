@@ -1,0 +1,80 @@
+@page "/depth"
+@inherits DemoPage<DepthEstimationPipeline>
+
+<DemoShell Path="depth" Model="@ModelId" Run="Run" Code="@Sample">
+    <ImagePicker Samples="@photos" Url="@photo" UrlChanged="Choose" Disabled="@Run.Busy" />
+    <figure class="stage">
+        <img src="@photo" alt="The photo" crossorigin="anonymous" />
+        @if (depth != null)
+        {
+            <img class="over" src="@depth" alt="The depth of the photo, near is bright" style="clip-path:inset(0 0 0 @(split)%)" />
+        }
+    </figure>
+    <div class="row">
+        <button type="button" disabled="@Run.Busy" @onclick="Estimate">Estimate the depth</button>
+        @if (depth != null)
+        {
+            <label class="slider">
+                <span>Photo or depth</span>
+                <input type="range" min="0" max="100" @bind="split" @bind:event="oninput" />
+            </label>
+        }
+    </div>
+</DemoShell>
+
+@code {
+    const string ModelId = "onnx-community/depth-anything-v2-small";
+
+    const string Sample = """
+        await using var pipe = await transformers.DepthEstimationPipeline(
+            "onnx-community/depth-anything-v2-small",
+            new() { Device = Device.WebGPU, Dtype = Dtype.Fp16 });
+
+        using DepthEstimationOutput output = await pipe.Call(photoUrl);
+
+        // a grayscale image of the size of the photo, near is bright
+        using Blob png = await output.Depth.ToBlob();
+
+        // or the values of the model
+        float[] values = output.PredictedDepth.ToArray<float>();
+        """;
+
+    static readonly SamplePhoto[] photos = [SamplePhoto.Street, SamplePhoto.Cats, SamplePhoto.Tiger];
+
+    string photo = SamplePhoto.Street.Url;
+    string? depth;
+    int split = 50;
+
+    protected override async Task<DepthEstimationPipeline> Load(Transformers transformers)
+    {
+        var gpu = await TransformersEnv.IsWebGPUFp16Available();
+        Run.RunsOn = gpu ? Device.WebGPU : Device.Wasm;
+        return await transformers.DepthEstimationPipeline(ModelId, new() { Device = Run.RunsOn, Dtype = gpu ? Dtype.Fp16 : Dtype.Q8, OnProgress = Run.OnProgress });
+    }
+
+    void Choose(string url)
+    {
+        photo = url;
+        Clear();
+    }
+
+    Task Estimate() => Execute(async pipe =>
+    {
+        using var output = await pipe.Call(photo);
+        using var png = await output.Depth.ToBlob();
+        Clear();
+        depth = URL.CreateObjectURL(png);
+    });
+
+    void Clear()
+    {
+        if (depth != null) URL.RevokeObjectURL(depth);
+        depth = null;
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        Clear();
+        return base.DisposeAsync();
+    }
+}

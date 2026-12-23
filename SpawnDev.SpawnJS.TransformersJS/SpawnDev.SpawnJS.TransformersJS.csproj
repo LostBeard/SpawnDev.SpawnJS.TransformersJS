@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<LangVersion>latest</LangVersion>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Version>1.0.0</Version>
+		<!-- The Transformers.js release bundled in wwwroot. The file name, Transformers.BundledVersion and the README badge follow it. -->
+		<TransformersJSVersion>4.3.2</TransformersJSVersion>
+		<PackageReleaseNotes>v1.0.0 - First release. Wraps Transformers.js 4.3.2. Full history: CHANGELOG.md</PackageReleaseNotes>
+		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<EmbedAllSources>true</EmbedAllSources>
+		<DebugType>Embedded</DebugType>
+		<Title>SpawnDev.SpawnJS.TransformersJS</Title>
+		<Authors>LostBeard</Authors>
+		<Description>Run Hugging Face models in the browser from .NET. Strongly typed C# wrapper for Transformers.js: all 25 pipelines, models, tokenizers, processors, tensors, and token streaming on WebGPU or WebAssembly. No Javascript to write.</Description>
+		<PackageProjectUrl>https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS</PackageProjectUrl>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
+		<PackageIcon>icon-128.png</PackageIcon>
+		<RepositoryUrl>https://github.com/LostBeard/SpawnDev.SpawnJS.TransformersJS.git</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageTags>blazor blazor-wasm webassembly transformers transformers-js huggingface onnx onnxruntime webgpu machine-learning ai llm nlp speech-recognition computer-vision embeddings</PackageTags>
+		<!-- Trim and AOT safe, enforced: the analyzers run on every build and any IL2xxx/IL3xxx warning fails it. -->
+		<IsTrimmable>true</IsTrimmable>
+		<IsAotCompatible>true</IsAotCompatible>
+		<WarningsAsErrors>$(WarningsAsErrors);CS1591;IL2026;IL2046;IL2057;IL2060;IL2062;IL2065;IL2067;IL2069;IL2070;IL2072;IL2073;IL2074;IL2075;IL2076;IL2077;IL2078;IL2080;IL2087;IL2088;IL2089;IL2090;IL2091;IL2092;IL2093;IL2094;IL2095;IL2106;IL2111;IL2112;IL2113;IL2114;IL3050;IL3051</WarningsAsErrors>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<SupportedPlatform Include="browser" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="SpawnDev.SpawnJS" Version="3.0.17" />
+	</ItemGroup>
+
+	<!-- What the trimmer has to keep. It travels in the assembly, so apps can be trimmed without knowing about it. -->
+	<ItemGroup>
+		<EmbeddedResource Include="ILLink.Descriptors.xml">
+			<LogicalName>ILLink.Descriptors.xml</LogicalName>
+		</EmbeddedResource>
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="..\icon-128.png" Pack="true" PackagePath="\" />
+		<None Include="..\README.md" Pack="true" PackagePath="\" />
+		<None Include="..\LICENSE.txt" Pack="true" PackagePath="\" />
+		<None Include="..\THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" />
+	</ItemGroup>
+
+</Project>

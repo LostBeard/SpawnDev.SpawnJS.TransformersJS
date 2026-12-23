@@ -1,0 +1,40 @@
+@page "/sentiment"
+@inherits DemoPage<TextClassificationPipeline>
+
+<DemoShell Path="sentiment" Model="@ModelId" Run="Run" Code="@Sample">
+    <form @onsubmit="Classify">
+        <label class="field">
+            <span>Text, in English</span>
+            <textarea rows="3" @bind="text" @bind:event="oninput"></textarea>
+        </label>
+        <button type="submit" disabled="@(Run.Busy || string.IsNullOrWhiteSpace(text))">Classify</button>
+    </form>
+    @if (results.Length > 0)
+    {
+        <ScoreBars Items="results" />
+    }
+</DemoShell>
+
+@code {
+    const string ModelId = "Xenova/distilbert-base-uncased-finetuned-sst-2-english";
+
+    const string Sample = """
+        await using var pipe = await transformers.TextClassificationPipeline(
+            "Xenova/distilbert-base-uncased-finetuned-sst-2-english");
+
+        ClassificationOutput[] results = await pipe.Call("I love this!", new() { TopK = 2 });
+
+        foreach (var result in results) Console.WriteLine($"{result.Label}: {result.Score:P1}");
+        """;
+
+    string text = "I love how light this laptop is, and the battery lasts all day.";
+    ClassificationOutput[] results = [];
+
+    protected override Task<TextClassificationPipeline> Load(Transformers transformers)
+    {
+        Run.RunsOn = Device.Wasm;
+        return transformers.TextClassificationPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
+    }
+
+    Task Classify() => Execute(async pipe => results = await pipe.Call(text, new() { TopK = 2 }));
+}

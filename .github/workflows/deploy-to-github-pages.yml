@@ -1,0 +1,37 @@
+name: Deploy the demo to GitHub Pages
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Publish the demo
+        run: dotnet publish SpawnDev.SpawnJS.TransformersJS.Demo -c Release --nologo -o publish
+
+      # The app is served from a folder with the name of the repository, not from the root.
+      - name: Set the base address
+        run: |
+          sed -i 's|<base href="/" />|<base href="/SpawnDev.SpawnJS.TransformersJS/" />|' publish/wwwroot/index.html
+          grep -q '<base href="/SpawnDev.SpawnJS.TransformersJS/" />' publish/wwwroot/index.html
+
+      # The compressed copies still have the old address. GitHub Pages compresses on its own.
+      - name: Prepare for GitHub Pages
+        run: |
+          rm -f publish/wwwroot/index.html.br publish/wwwroot/index.html.gz
+          cp publish/wwwroot/index.html publish/wwwroot/404.html
+          touch publish/wwwroot/.nojekyll
+
+      - uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: publish/wwwroot

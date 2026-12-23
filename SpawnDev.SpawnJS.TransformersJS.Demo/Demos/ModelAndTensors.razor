@@ -1,0 +1,89 @@
+@page "/model"
+@inherits DemoPage<PreTrainedModel>
+
+<DemoShell Path="model" Model="@ModelId" Run="Run" Code="@Sample">
+    <form @onsubmit="Forward">
+        <label class="field">
+            <span>Text, in English</span>
+            <input type="text" @bind="text" @bind:event="oninput" />
+        </label>
+        <button type="submit" disabled="@(Run.Busy || string.IsNullOrWhiteSpace(text))">Run the model</button>
+    </form>
+    @if (steps.Count > 0)
+    {
+        <table class="steps">
+            <thead><tr><th>Step</th><th>Tensor</th><th>Values</th></tr></thead>
+            <tbody>
+                @foreach (var step in steps)
+                {
+                    <tr><td>@step.Name</td><td><code>@step.Tensor</code></td><td><code>@step.Values</code></td></tr>
+                }
+            </tbody>
+        </table>
+        <ScoreBars Items="results" />
+    }
+</DemoShell>
+
+@code {
+    const string ModelId = "Xenova/distilbert-base-uncased-finetuned-sst-2-english";
+
+    const string Sample = """
+        using var tokenizer = await AutoTokenizer.FromPretrained(modelId);
+        await using var model = await AutoModelForSequenceClassification.FromPretrained(modelId);
+
+        using BatchEncoding inputs = tokenizer.Call("I love this!");
+        using ModelOutput output = await model.Call(inputs);
+        using Tensor logits = output.Logits;
+        using var data = logits.GetData<Float32Array>();
+        using var probabilities = transformers.Softmax(data);
+
+        float[] scores = probabilities.ToArray();
+        """;
+
+    record Step(string Name, string Tensor, string Values);
+
+    PreTrainedTokenizer? tokenizer;
+    string text = "I love this!";
+    readonly List<Step> steps = [];
+    ClassificationOutput[] results = [];
+
+    protected override async Task<PreTrainedModel> Load(Transformers transformers)
+    {
+        Run.RunsOn = Device.Wasm;
+        tokenizer ??= await AutoTokenizer.FromPretrained(ModelId);
+        return await AutoModelForSequenceClassification.FromPretrained(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
+    }
+
+    Task Forward() => Execute(async model =>
+    {
+        steps.Clear();
+        using var inputs = tokenizer!.Call(text);
+        using var ids = inputs.InputIds;
+        steps.Add(new("Tokenizer", $"input_ids: {ids}", string.Join(", ", ids.ToArray<long>())));
+
+        using var output = await model.Call(inputs);
+        using var logits = output.Logits;
+        steps.Add(new("Model", $"logits: {logits}", Format(logits.ToArray<float>())));
+
+        using var transformers = await Transformers.Init();
+        using var data = logits.GetData<Float32Array>();
+        using var softmax = transformers.Softmax(data);
+        var probabilities = softmax.ToArray();
+        steps.Add(new("Softmax", $"Float32Array({probabilities.Length})", Format(probabilities)));
+
+        using var config = model.Config;
+        var labels = config.Id2Label!;
+        results = probabilities
+            .Select((score, i) => new ClassificationOutput { Label = labels[i.ToString()], Score = score })
+            .OrderByDescending(x => x.Score)
+            .ToArray();
+    });
+
+    static string Format(float[] values) => string.Join(", ", values.Select(x => x.ToString("0.0000")));
+
+    public override ValueTask DisposeAsync()
+    {
+        tokenizer?.Dispose();
+        return base.DisposeAsync();
+    }
+}

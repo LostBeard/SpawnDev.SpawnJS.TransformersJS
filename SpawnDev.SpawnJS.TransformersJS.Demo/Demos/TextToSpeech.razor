@@ -1,0 +1,56 @@
+@page "/text-to-speech"
+@inherits DemoPage<TextToAudioPipeline>
+
+<DemoShell Path="text-to-speech" Model="@ModelId" Run="Run" Code="@Sample">
+    <form @onsubmit="Speak">
+        <label class="field">
+            <span>Text, in English</span>
+            <textarea rows="3" @bind="text" @bind:event="oninput"></textarea>
+        </label>
+        <button type="submit" disabled="@(Run.Busy || string.IsNullOrWhiteSpace(text))">Speak</button>
+    </form>
+    @if (audioUrl != null)
+    {
+        <audio controls autoplay src="@audioUrl"></audio>
+        <a class="button secondary" href="@audioUrl" download="speech.wav">Save as WAV</a>
+    }
+</DemoShell>
+
+@code {
+    const string ModelId = "Xenova/mms-tts-eng";
+
+    const string Sample = """
+        await using var pipe = await transformers.TextToAudioPipeline("Xenova/mms-tts-eng");
+
+        using RawAudio audio = await pipe.Call("Hello from dot net.");
+        string url = audio.ToObjectURL();   // for <audio src="@url">
+        """;
+
+    string text = "Hello! This voice was made in your browser, without a server.";
+    string? audioUrl;
+
+    protected override Task<TextToAudioPipeline> Load(Transformers transformers)
+    {
+        Run.RunsOn = Device.Wasm;
+        return transformers.TextToAudioPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
+    }
+
+    Task Speak() => Execute(async pipe =>
+    {
+        using var audio = await pipe.Call(text);
+        Revoke();
+        audioUrl = audio.ToObjectURL();
+    });
+
+    void Revoke()
+    {
+        if (audioUrl != null) URL.RevokeObjectURL(audioUrl);
+        audioUrl = null;
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        Revoke();
+        return base.DisposeAsync();
+    }
+}

@@ -1,0 +1,102 @@
+@page "/chat"
+@inherits DemoPage<TextGenerationPipeline>
+
+<DemoShell Path="chat" Model="@modelId" Run="Run" Code="@Sample">
+    <div class="chat" aria-live="polite">
+        @foreach (var message in messages)
+        {
+            <div class="message @message.Role">@message.Text</div>
+        }
+        @if (reply != null)
+        {
+            <div class="message assistant">@reply<span class="caret"></span></div>
+        }
+        @if (messages.Count == 0)
+        {
+            <div class="suggestions">
+                @foreach (var suggestion in suggestions)
+                {
+                    <button type="button" class="secondary" @onclick="() => Send(suggestion)">@suggestion</button>
+                }
+            </div>
+        }
+    </div>
+    <form class="row" @onsubmit="() => Send(prompt)">
+        <input type="text" aria-label="Message" placeholder="Write a message" autocomplete="off" @bind="prompt" @bind:event="oninput" />
+        @if (Run.Busy)
+        {
+            <button type="button" class="secondary" disabled="@(reply == null)" @onclick="() => stop?.Cancel()">Stop</button>
+        }
+        else
+        {
+            <button type="submit" disabled="@string.IsNullOrWhiteSpace(prompt)">Send</button>
+        }
+    </form>
+</DemoShell>
+
+@code {
+    const string Sample = """
+        await using var pipe = await transformers.TextGenerationPipeline(
+            "HuggingFaceTB/SmolLM2-360M-Instruct",
+            new() { Device = Device.WebGPU, Dtype = Dtype.Q4F16 });
+
+        List<ChatMessage> messages =
+        [
+            ChatMessage.System("You are a helpful assistant."),
+            ChatMessage.User("Why is the sky blue?"),
+        ];
+
+        await foreach (var text in pipe.Stream(messages, new() { MaxNewTokens = 512 }, cancellationToken))
+        {
+            reply += text;
+            StateHasChanged();
+        }
+        """;
+
+    static readonly string[] suggestions = ["Why is the sky blue?", "Write a haiku about winter", "Give me three names for a cat"];
+
+    readonly List<ChatMessage> messages = [];
+    string modelId = "HuggingFaceTB/SmolLM2-360M-Instruct";
+    string prompt = "";
+    string? reply;
+    CancellationTokenSource? stop;
+
+    protected override async Task<TextGenerationPipeline> Load(Transformers transformers)
+    {
+        // without a GPU, or on one without 16 bit floats, a smaller model runs on the CPU
+        var gpu = await TransformersEnv.IsWebGPUFp16Available();
+        if (!gpu) modelId = "HuggingFaceTB/SmolLM2-135M-Instruct";
+        Run.RunsOn = gpu ? Device.WebGPU : Device.Wasm;
+        return await transformers.TextGenerationPipeline(modelId, new() { Device = Run.RunsOn, Dtype = gpu ? Dtype.Q4F16 : Dtype.Q8, OnProgress = Run.OnProgress });
+    }
+
+    async Task Send(string text)
+    {
+        if (Run.Busy || string.IsNullOrWhiteSpace(text)) return;
+        prompt = "";
+        messages.Add(ChatMessage.User(text.Trim()));
+        using var source = stop = new CancellationTokenSource();
+        await Execute(async pipe =>
+        {
+            reply = "";
+            try
+            {
+                await foreach (var piece in pipe.Stream([ChatMessage.System("You are a helpful assistant."), .. messages], new() { MaxNewTokens = 512 }, source.Token))
+                {
+                    reply += piece;
+                    StateHasChanged();
+                }
+            }
+            catch (OperationCanceledException) { }
+        });
+        if (!string.IsNullOrEmpty(reply)) messages.Add(ChatMessage.Assistant(reply));
+        reply = null;
+        stop = null;
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        stop?.Cancel();
+        return base.DisposeAsync();
+    }
+}

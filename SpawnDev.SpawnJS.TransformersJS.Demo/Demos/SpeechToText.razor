@@ -1,0 +1,144 @@
+@page "/speech-to-text"
+@inherits DemoPage<AutomaticSpeechRecognitionPipeline>
+
+<DemoShell Path="speech-to-text" Model="@ModelId" Run="Run" Code="@Sample">
+    <div class="row">
+        <button type="button" class="secondary" disabled="@(Run.Busy || recorder != null)" @onclick="() => SetSource(SampleSpeech, false)">Use the sample</button>
+        <label class="button secondary">
+            Choose a file
+            <input type="file" accept="audio/*,video/*" disabled="@(Run.Busy || recorder != null)" @ref="input" @onchange="FileChosen" />
+        </label>
+        @if (recorder == null)
+        {
+            <button type="button" class="secondary" disabled="@Run.Busy" @onclick="Record">Record</button>
+        }
+        else
+        {
+            <button type="button" class="recording" @onclick="() => recorder?.Stop()">Stop recording</button>
+        }
+    </div>
+    @if (microphoneError != null)
+    {
+        <p class="hint">@microphoneError</p>
+    }
+    <audio controls src="@source" crossorigin="anonymous" @ref="player"></audio>
+    <button type="button" disabled="@(Run.Busy || recorder != null)" @onclick="Transcribe">Transcribe</button>
+    @if (words.Length > 0)
+    {
+        <p class="output transcript">
+            @foreach (var word in words)
+            {
+                <button type="button" title="@($"{word.Start:0.0} s")" @onclick="() => PlayFrom(word)">@word.Text</button>
+            }
+        </p>
+        <p class="hint">Select a word to hear it.</p>
+    }
+</DemoShell>
+
+@code {
+    const string ModelId = "onnx-community/whisper-tiny_timestamped";
+    const string SampleSpeech = "https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/jfk.wav";
+
+    const string Sample = """
+        await using var pipe = await transformers.AutomaticSpeechRecognitionPipeline(
+            "onnx-community/whisper-tiny_timestamped");
+
+        // a URL, an object URL of a recording, or the samples as Float32Array or float[]
+        AutomaticSpeechRecognitionOutput output = await pipe.Call(audioUrl, new()
+        {
+            ReturnTimestamps = "word",
+            ChunkLengthS = 30,
+            StrideLengthS = 5,
+        });
+
+        foreach (var word in output.Chunks!) Console.WriteLine($"{word.Start:0.00} s {word.Text}");
+        """;
+
+    ElementRef<HTMLInputElement> input;
+    ElementRef<HTMLAudioElement> player;
+    string source = SampleSpeech;
+    bool ownsSource;
+    MediaRecorder? recorder;
+    string? microphoneError;
+    TranscriptChunk[] words = [];
+
+    protected override Task<AutomaticSpeechRecognitionPipeline> Load(Transformers transformers)
+    {
+        Run.RunsOn = Device.Wasm;
+        return transformers.AutomaticSpeechRecognitionPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
+    }
+
+    Task Transcribe() => Execute(async pipe =>
+    {
+        words = [];
+        var output = await pipe.Call(source, new() { ReturnTimestamps = "word", ChunkLengthS = 30, StrideLengthS = 5 });
+        words = output.Chunks ?? [];
+    });
+
+    void SetSource(string url, bool isObjectUrl)
+    {
+        if (ownsSource) URL.RevokeObjectURL(source);
+        source = url;
+        ownsSource = isObjectUrl;
+        words = [];
+    }
+
+    void FileChosen()
+    {
+        using var element = input.Get();
+        using var files = element?.Files;
+        using var file = files?.FirstOrDefault();
+        if (file != null) SetSource(URL.CreateObjectURL(file), true);
+    }
+
+    async Task Record()
+    {
+        microphoneError = null;
+        try
+        {
+            using var navigator = new Navigator();
+            using var devices = navigator.MediaDevices;
+            using var stream = (await devices.GetUserMedia(video: false, audio: true))!;
+            recorder = new MediaRecorder(stream);
+            var finished = new TaskCompletionSource<string>();
+            // stop() raises dataavailable once, with the whole recording
+            Action<BlobEvent> onData = e =>
+            {
+                using (e)
+                using (var recording = e.Data) finished.TrySetResult(URL.CreateObjectURL(recording));
+            };
+            recorder.OnDataAvailable += onData;
+            recorder.Start();
+            StateHasChanged();
+            SetSource(await finished.Task, true);
+            recorder.OnDataAvailable -= onData;
+            using var tracks = stream.GetTracks();
+            foreach (var track in tracks.ToArray())
+            {
+                track.Stop();
+                track.Dispose();
+            }
+        }
+        catch (Exception ex)
+        {
+            microphoneError = $"The microphone cannot be used: {ex.Message}";
+        }
+        recorder?.Dispose();
+        recorder = null;
+    }
+
+    async Task PlayFrom(TranscriptChunk word)
+    {
+        using var audio = player.Get();
+        if (audio == null) return;
+        audio.CurrentTime = word.Start ?? 0;
+        await audio.Play();
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        if (recorder?.State == "recording") recorder.Stop();
+        if (ownsSource) URL.RevokeObjectURL(source);
+        return base.DisposeAsync();
+    }
+}

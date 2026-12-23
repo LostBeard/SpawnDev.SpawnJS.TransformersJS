@@ -1,0 +1,67 @@
+@page "/object-detection"
+@using System.Globalization
+@inherits DemoPage<ObjectDetectionPipeline>
+
+<DemoShell Path="object-detection" Model="@ModelId" Run="Run" Code="@Sample">
+    <ImagePicker Samples="@photos" Url="@photo" UrlChanged="Choose" Disabled="@Run.Busy" />
+    <figure class="stage">
+        <img src="@photo" alt="The photo to search" crossorigin="anonymous" />
+        @foreach (var item in Visible)
+        {
+            <div class="box" style="@Style(item)"><span>@item.Label @item.Score.ToString("P0")</span></div>
+        }
+    </figure>
+    <div class="row">
+        <button type="button" disabled="@Run.Busy" @onclick="Detect">Find objects</button>
+        <label class="slider">
+            <span>Show from @minimum.ToString("P0")</span>
+            <input type="range" min="0.3" max="0.99" step="0.01" @bind="minimum" @bind:event="oninput" @bind:culture="CultureInfo.InvariantCulture" />
+        </label>
+    </div>
+</DemoShell>
+
+@code {
+    const string ModelId = "Xenova/yolos-tiny";
+
+    const string Sample = """
+        await using var pipe = await transformers.ObjectDetectionPipeline(
+            "Xenova/yolos-tiny",
+            new() { Device = Device.WebGPU, Dtype = Dtype.Fp16 });
+
+        ObjectDetectionOutput[] objects = await pipe.Call(photoUrl, new() { Threshold = 0.5, Percentage = true });
+
+        foreach (var item in objects)
+        {
+            Console.WriteLine($"{item.Label} {item.Score:P0} at {item.Box.XMin:P0}, {item.Box.YMin:P0}");
+        }
+        """;
+
+    static readonly SamplePhoto[] photos = [SamplePhoto.Cats, SamplePhoto.Street, SamplePhoto.Corgi];
+
+    string photo = SamplePhoto.Cats.Url;
+    double minimum = 0.7;
+    ObjectDetectionOutput[] objects = [];
+
+    IEnumerable<ObjectDetectionOutput> Visible => objects.Where(x => x.Score >= minimum);
+
+    protected override async Task<ObjectDetectionPipeline> Load(Transformers transformers)
+    {
+        var gpu = await TransformersEnv.IsWebGPUFp16Available();
+        Run.RunsOn = gpu ? Device.WebGPU : Device.Wasm;
+        return await transformers.ObjectDetectionPipeline(ModelId, new() { Device = Run.RunsOn, Dtype = gpu ? Dtype.Fp16 : Dtype.Q8, OnProgress = Run.OnProgress });
+    }
+
+    void Choose(string url)
+    {
+        photo = url;
+        objects = [];
+    }
+
+    Task Detect() => Execute(async pipe => objects = await pipe.Call(photo, new() { Threshold = 0.3, Percentage = true }));
+
+    static string Style(ObjectDetectionOutput item)
+    {
+        var hue = item.Label.Aggregate(0, (sum, c) => sum + c * 37) % 360;
+        return string.Create(CultureInfo.InvariantCulture, $"left:{item.Box.XMin * 100:0.##}%;top:{item.Box.YMin * 100:0.##}%;width:{item.Box.Width * 100:0.##}%;height:{item.Box.Height * 100:0.##}%;--hue:{hue}");
+    }
+}

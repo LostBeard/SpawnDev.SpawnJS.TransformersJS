@@ -1,0 +1,54 @@
+@page "/zero-shot"
+@inherits DemoPage<ZeroShotClassificationPipeline>
+
+<DemoShell Path="zero-shot" Model="@ModelId" Run="Run" Code="@Sample">
+    <form @onsubmit="Classify">
+        <label class="field">
+            <span>Text</span>
+            <textarea rows="3" @bind="text" @bind:event="oninput"></textarea>
+        </label>
+        <label class="field">
+            <span>Labels, separated by commas</span>
+            <input type="text" @bind="labels" @bind:event="oninput" />
+        </label>
+        <label class="check"><input type="checkbox" @bind="multiLabel" /> More than one label can be right</label>
+        <button type="submit" disabled="@(Run.Busy || string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(labels))">Classify</button>
+    </form>
+    @if (results.Length > 0)
+    {
+        <ScoreBars Items="results" />
+    }
+</DemoShell>
+
+@code {
+    const string ModelId = "Xenova/nli-deberta-v3-xsmall";
+
+    const string Sample = """
+        await using var pipe = await transformers.ZeroShotClassificationPipeline("Xenova/nli-deberta-v3-xsmall");
+
+        ZeroShotClassificationOutput output = await pipe.Call(
+            "My parcel arrived with a broken lid.",
+            ["delivery", "payment", "praise"],
+            new() { MultiLabel = true });
+
+        // output.Labels and output.Scores, the highest score first
+        """;
+
+    string text = "My parcel arrived two weeks late and the lid is broken. I would like a refund.";
+    string labels = "delivery, refund, praise, account, job application";
+    bool multiLabel = true;
+    ClassificationOutput[] results = [];
+
+    protected override Task<ZeroShotClassificationPipeline> Load(Transformers transformers)
+    {
+        Run.RunsOn = Device.Wasm;
+        return transformers.ZeroShotClassificationPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
+    }
+
+    Task Classify() => Execute(async pipe =>
+    {
+        var candidates = labels.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var output = await pipe.Call(text, candidates, new() { MultiLabel = multiLabel });
+        results = output.Labels.Zip(output.Scores, (label, score) => new ClassificationOutput { Label = label, Score = score }).ToArray();
+    });
+}

@@ -1,0 +1,120 @@
+@page "/segmentation"
+@inherits DemoPage<ImageSegmentationPipeline>
+
+<DemoShell Path="segmentation" Model="@ModelId" Run="Run" Code="@Sample">
+    <ImagePicker Samples="@photos" Url="@photo" UrlChanged="Choose" Disabled="@Run.Busy" />
+    <figure class="stage">
+        <img src="@photo" alt="The photo to segment" crossorigin="anonymous" />
+        <canvas @ref="overlay"></canvas>
+    </figure>
+    <button type="button" disabled="@Run.Busy" @onclick="Segment">Find clothes</button>
+    @if (segments.Length > 0)
+    {
+        <div class="legend">
+            @for (var i = 0; i < segments.Length; i++)
+            {
+                var segment = segments[i];
+                <label class="check"><input type="checkbox" checked="@(!hidden.Contains(segment))" @onchange="() => Toggle(segment)" /><span class="swatch" style="background:@colors[i % colors.Length]"></span>@segment.Label</label>
+            }
+        </div>
+    }
+</DemoShell>
+
+@code {
+    const string ModelId = "Xenova/segformer_b0_clothes";
+
+    const string Sample = """
+        await using var pipe = await transformers.ImageSegmentationPipeline("Xenova/segformer_b0_clothes");
+
+        foreach (ImageSegmentationOutput segment in await pipe.Call(photoUrl))
+        {
+            using (segment)
+            {
+                // the mask becomes the alpha channel of a colored image, all in Javascript memory
+                using var color = SolidColor("#e4572e", segment.Mask.Width, segment.Mask.Height);
+                color.PutAlpha(segment.Mask);
+                using var layer = color.ToCanvas();
+                context.DrawImage(layer);
+            }
+        }
+        """;
+
+    static readonly SamplePhoto[] photos = [SamplePhoto.Street, SamplePhoto.Portrait];
+    static readonly string[] colors = ["#e4572e", "#2e86ab", "#f3a712", "#669d31", "#a23b72", "#17bebb", "#6c5ce7", "#c44900", "#3d5a80", "#ee6c4d", "#588157"];
+
+    static readonly string?[] notClothes = ["Background", "Hair", "Face", "Left-leg", "Right-leg", "Left-arm", "Right-arm"];
+
+    ElementRef<HTMLCanvasElement> overlay;
+    string photo = SamplePhoto.Street.Url;
+    ImageSegmentationOutput[] segments = [];
+    readonly HashSet<ImageSegmentationOutput> hidden = [];
+
+    protected override Task<ImageSegmentationPipeline> Load(Transformers transformers)
+    {
+        Run.RunsOn = Device.Wasm;
+        return transformers.ImageSegmentationPipeline(ModelId, new() { Dtype = Dtype.Q8, OnProgress = Run.OnProgress });
+    }
+
+    void Choose(string url)
+    {
+        photo = url;
+        Clear();
+        Draw();
+    }
+
+    Task Segment() => Execute(async pipe =>
+    {
+        var output = await pipe.Call(photo);
+        Clear();
+        segments = output;
+        foreach (var segment in segments.Where(x => notClothes.Contains(x.Label))) hidden.Add(segment);
+        Draw();
+    });
+
+    void Toggle(ImageSegmentationOutput segment)
+    {
+        if (!hidden.Remove(segment)) hidden.Add(segment);
+        Draw();
+    }
+
+    void Draw()
+    {
+        using var canvas = overlay.Get();
+        if (canvas == null) return;
+        // setting the size also clears the canvas
+        canvas.Width = segments.Length == 0 ? 1 : segments[0].Mask.Width;
+        canvas.Height = segments.Length == 0 ? 1 : segments[0].Mask.Height;
+        using var context = canvas.Get2DContext();
+        context.GlobalAlpha = 0.65;
+        for (var i = 0; i < segments.Length; i++)
+        {
+            if (hidden.Contains(segments[i])) continue;
+            using var color = SolidColor(colors[i % colors.Length], canvas.Width, canvas.Height);
+            color.PutAlpha(segments[i].Mask);
+            using var layer = color.ToCanvas();
+            context.DrawImage(layer);
+        }
+    }
+
+    static RawImage SolidColor(string color, int width, int height)
+    {
+        using var canvas = new OffscreenCanvas(width, height);
+        using var context = canvas.Get2DContext();
+        context.FillStyle = color;
+        context.FillRect(0, 0, width, height);
+        return RawImage.FromCanvas(canvas);
+    }
+
+    void Clear()
+    {
+        foreach (var segment in segments) segment.Dispose();
+        segments = [];
+        hidden.Clear();
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        Clear();
+        return base.DisposeAsync();
+    }
+}

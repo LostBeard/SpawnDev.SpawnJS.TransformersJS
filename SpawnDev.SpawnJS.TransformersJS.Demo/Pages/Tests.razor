@@ -1,0 +1,11 @@
+@page "/tests"
+@using SpawnDev.UnitTesting.Browser
+
+<PageTitle>Unit tests</PageTitle>
+<h1>Unit tests</h1>
+<p>The suite that PlaywrightTestRunner runs. It downloads small test models from Hugging Face. The browser keeps them for the next run.</p>
+<UnitTestsView TestAssemblies="@assemblies" />
+
+@code {
+    static readonly System.Reflection.Assembly[] assemblies = [typeof(Tests).Assembly];
+}

@@ -1,0 +1,34 @@
+@page "/"
+
+<PageTitle>SpawnDev.SpawnJS.TransformersJS</PageTitle>
+
+<header class="hero">
+    <h1>Hugging Face models in the browser, from C#</h1>
+    <p class="lead">SpawnDev.SpawnJS.TransformersJS wraps Transformers.js @Transformers.BundledVersion for .NET. Every demo here is a Blazor WebAssembly page that downloads a model once and runs it on your device.</p>
+    <pre><code>dotnet add package SpawnDev.SpawnJS.TransformersJS</code></pre>
+    @if (webgpu != null)
+    {
+        <p class="hint">@(webgpu == true ? "This browser has WebGPU, so the chat demo runs on your GPU." : "This browser has no WebGPU. The demos run on the CPU, and the chat demo uses a smaller model.")</p>
+    }
+</header>
+
+@foreach (var group in DemoCatalog.All.GroupBy(x => x.Group))
+{
+    <section class="group">
+        <h2>@group.Key</h2>
+        <ul class="demos">
+            @foreach (var demo in group)
+            {
+                <li>
+                    <a href="@demo.Path"><strong>@demo.Title</strong><span>@demo.Summary</span><small>@demo.Download</small></a>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    bool? webgpu;
+
+    protected override async Task OnInitializedAsync() => webgpu = await TransformersEnv.IsWebGPUAvailable();
+}
